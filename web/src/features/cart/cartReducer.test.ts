@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cartReducer, cartCount, cartTotal, emptyCart, MAX_QTY, type CartState } from './cartReducer';
+import { cartReducer, cartCount, cartTotal, canCheckout, emptyCart, MAX_QTY, type CartState } from './cartReducer';
 
 const milk = { productId: 1, name: 'Fresh milk 1', unit: '1 l', category: 'dairy', pricePaise: 3000 };
 const bread = { productId: 2, name: 'Daily bread 2', unit: '400 g', category: 'staples', pricePaise: 4500 };
@@ -56,5 +56,31 @@ describe('cartReducer', () => {
     const snapshot = structuredClone(before);
     add(before);
     expect(before).toEqual(snapshot);
+  });
+});
+
+describe('saved cart: server state in the reducer', () => {
+  const saved: CartState = {
+    storeId: 1,
+    items: [{ ...milk, quantity: 2, itemId: 11, status: 'ok', priceChanged: false, availableQty: 9, imageUrl: null }],
+  };
+
+  it('hydrate replaces the whole cart with the server copy', () => {
+    const s = cartReducer(add(emptyCart), { type: 'hydrate', cart: saved });
+    expect(s).toEqual(saved);
+  });
+
+  it('a line that is not ok blocks checkout', () => {
+    const limited: CartState = { storeId: 1, items: [{ ...milk, quantity: 5, status: 'limited', availableQty: 2 }] };
+    expect(canCheckout(limited)).toBe(false);
+    expect(canCheckout({ storeId: 1, items: [{ ...milk, quantity: 1, status: 'out_of_stock' }] })).toBe(false);
+    expect(canCheckout({ storeId: 1, items: [{ ...milk, quantity: 1, status: 'unavailable' }] })).toBe(false);
+  });
+
+  it('a cart whose lines are all ok can check out, and an empty cart cannot', () => {
+    expect(canCheckout(saved)).toBe(true);
+    expect(canCheckout(emptyCart)).toBe(false);
+    // guest lines have no status, and count as ok
+    expect(canCheckout(add(emptyCart))).toBe(true);
   });
 });
