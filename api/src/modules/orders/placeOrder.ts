@@ -6,6 +6,7 @@ import { notifyLive, type StockItem } from '../../live.js';
 import { config } from '../../config.js';
 import { assertDelivers } from '../location/geo.js';
 import { notifyOrder } from '../../notifications/outbox.js';
+import { removeOrderedLines } from '../cart/service.js';
 
 // ---------------------------------------------------------------------------
 // The checkout. Solves three engineering challenges in ONE transaction:
@@ -176,6 +177,9 @@ export function placeOrder(userId: number, key: string, rawInput: z.input<typeof
           [order.id, l.productId, l.quantity, l.unitPrice],
         );
       }
+      // The ordered lines leave the customer's saved cart (same transaction: if the
+      // order rolls back, the cart keeps them too)
+      await removeOrderedLines(db, userId, input.storeId, lines.map((l) => l.productId));
 
       // ---- Live updates: queued now, delivered only if this transaction commits
       await notifyLive(db, { type: 'stock', storeId: input.storeId, items: stockAfter });

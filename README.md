@@ -128,6 +128,181 @@ flowchart LR
 More diagrams (data model, checkout sequence, order state machine): [docs/architecture.md](docs/architecture.md).
 Design decisions and their trade-offs: [docs/adr/](docs/adr/).
 
+## Persistent Shopping Cart Architecture
+
+A logged-in customer's cart is saved in PostgreSQL. It survives logging out, closing the browser, switching device and being away for days. Guests still keep a cart in their own browser, and it is merged into the saved cart when they log in.
+
+### How the cart worked before
+
+- The cart was React state (`CartProvider` + `cartReducer`), saved only in the browser's `localStorage` under `qk.cart`. There was no cart table and no cart API.
+- Checkout read that browser state and posted the items to `POST /api/orders`. The order transaction re-read prices and took stock atomically, so the order itself was always correct.
+- The cart was lost when the customer switched browser or device, cleared site data, or used a private window. The server never knew the cart existed. Logging out did not clear the browser copy; it simply stayed on that browser.
+
+### What is new
+
+| Area | Implementation |
+|---|---|
+| Database | Migration `0008_persistent_cart.sql`: `carts`, `cart_items`, `cart_merges` |
+| Server logic | `api/src/modules/cart/service.ts` (all cart rules); `routes.ts` (HTTP, validation) |
+| Checkout | `placeOrder` removes the ordered lines from the saved cart, in the same transaction as the order |
+| Browser | `CartProvider` syncs with the server when logged in; `CheckoutCartSummary` on checkout; `CartLineStatus` shared with the drawer |
+
+### PostgreSQL schema
+
+```mermaid
+erDiagram
+  users ||--o| carts : "has one active cart"
+  stores ||--o{ carts : "cart is for one store"
+  carts ||--o{ cart_items : "holds"
+  products ||--o{ cart_items : "is in"
+  users ||--o{ cart_merges : "guest merges applied"
+  carts {
+    bigint id PK
+    bigint user_id UK "one cart per customer"
+    bigint store_id FK "NULL until a store is chosen"
+    timestamptz updated_at
+  }
+  cart_items {
+    bigint id PK
+    bigint cart_id FK
+    bigint product_id FK
+    int quantity "CHECK 1..20"
+    int price_seen_paise "price the customer last accepted"
+    timestamptz added_at
+    timestamptz updated_at
+  }
+  cart_merges {
+    bigint user_id PK
+    uuid merge_id PK "one per guest cart"
+  }
+```
+
+- `carts.user_id` is `UNIQUE`: a customer has one cart.
+- `cart_items (cart_id, product_id)` is `UNIQUE`: a product appears once per cart. Adding it again adds to the quantity.
+- `quantity` is checked to be 1 to 20, the same limit as checkout.
+- `carts.store_id` is part of the design beyond the spec: stock and prices are per store, so a cart belongs to one store.
+- `price_seen_paise` is a snapshot. A price change is detected by comparing it with the store's current price.
+- Nothing reserves stock. Stock is only taken by the order transaction, as before.
+- Cart rows are deleted when the user is deleted (`ON DELETE CASCADE`). Nothing expires them.
+
+### The cart rules (`service.ts`)
+
+1. **Reads re-check everything.** Every `GET /api/cart` joins `store_inventory`, so prices and stock are today's values. Each line gets a status:
+   - `ok`: in stock in the quantity shown.
+   - `limited`: in stock, but fewer units than the cart holds. `availableQty` says how many are left.
+   - `out_of_stock`: stock is 0. The line stays in the cart, flagged.
+   - `unavailable`: the store no longer lists the product. The line stays in the cart, flagged.
+2. **Price changes** show when the current price differs from `price_seen_paise`. `POST /api/cart/validate` with `acknowledgePrices: true` accepts the new prices.
+3. **Checkout is blocked** while any line is not `ok` (`summary.canCheckout`).
+4. **Every change locks the customer's cart row** (`SELECT … FOR UPDATE`). Two tabs or devices changing one cart run one after the other.
+5. **Adding from another store** starts the cart again from that store, because stock and prices differ per store. This matches the old browser behaviour.
+6. **The order is priced by the server.** `placeOrder` still takes item quantities from the request, but it reads each price from `store_inventory` and takes stock with a conditional `UPDATE` in the same transaction. A price or quantity sent by the browser is never trusted.
+7. **Ordered lines leave the cart** in the same transaction as the order. If the order rolls back, the lines stay.
+
+### Guest carts and login synchronisation
+
+- A guest's cart stays in `localStorage` (`qk.cart`), as before.
+- On login the browser sends `POST /api/cart/merge` with its guest items and a `mergeId` (a UUID created once per guest cart).
+  - The same product in both carts is added together, capped at 20.
+  - Products the store no longer lists are skipped and named in a notice.
+  - If the saved cart already holds items from a different store, the saved cart is kept, and the guest items are skipped and named in a notice.
+  - `cart_merges` records the `mergeId`. A retried merge with the same id changes nothing, so a lost reply can't double the quantities.
+- The browser clears its guest cart only after the server accepts the merge. If the merge fails, the guest cart is kept and the merge is tried again on the next visit or login.
+- Logging out never touches the saved cart. The browser goes back to its own guest cart.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Express API
+  participant D as PostgreSQL
+  B->>A: POST /api/auth/login
+  B->>A: POST /api/cart/merge {mergeId, storeId, items}
+  A->>D: claim mergeId (INSERT … ON CONFLICT DO NOTHING)
+  alt mergeId is new
+    A->>D: lock cart row, validate products, add quantities (cap 20)
+    A-->>B: cart + skipped items
+    B->>B: clear guest cart, show any skipped items
+  else mergeId already used (retry)
+    A-->>B: current cart, replayed: true (nothing added twice)
+  end
+  Note over B,A: If the request fails, the guest cart stays in localStorage and the merge retries later.
+```
+
+### Revalidation: when it happens
+
+- When the cart is loaded after login.
+- When the page is shown again (`visibilitychange`), so a returning customer sees today's stock and prices.
+- When the cart drawer is opened.
+- When the checkout page opens, and again before payment (the order transaction checks stock and price regardless).
+
+### Checkout cart summary
+
+`CheckoutCartSummary` sits in the order panel, beside the address, slot and payment sections, which are unchanged.
+
+- Each line shows the thumbnail, name, unit, quantity × price, line total, and a Remove link.
+- Problem lines are tinted red: an **Out of stock** badge, "Only N left" with a **Change to N** button, or "Not sold here".
+- A price change shows the old and new price, with **Accept new prices**.
+- Subtotal counts only lines that can be bought. **Edit cart** opens the drawer.
+- Desktop: the list is always open. Phones: a collapsible header shows the item count, problems and subtotal.
+- Pay is disabled while any line is not `ok`.
+
+### API endpoints
+
+All require a logged-in customer (`requireAuth`). Responses are `Cache-Control: no-store`.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | /api/cart | – | Cart with today's prices, stock and statuses |
+| POST | /api/cart/items | `{storeId, productId, quantity?}` | Cart after adding. 409 `out_of_stock`, `product_not_available` |
+| PATCH | /api/cart/items/:itemId | `{quantity}` (1–20) | Cart. 404 `cart_item_not_found` (also for another customer's item) |
+| DELETE | /api/cart/items/:itemId | – | Cart. 404 if not yours |
+| DELETE | /api/cart | – | Empty cart |
+| POST | /api/cart/merge | `{mergeId (uuid), storeId, items[]}` | `{cart, skipped, replayed}` |
+| POST | /api/cart/validate | `{acknowledgePrices?}` | Revalidated cart; accepts prices if asked |
+
+Bad input returns 400 `validation_failed`. Unknown ids return 404. Prices and stock sent by the browser are ignored.
+
+### Browser state: one cart, two modes
+
+- `CartProvider` owns the one cart state. Guests use the browser copy; logged-in customers use the server's copy.
+- Changes appear at once (optimistic). They are then sent through one queue, in order. The screen follows only the **last** server reply, so an older reply can't undo a newer click.
+- Replies from before a login or logout are ignored.
+- Server failures show a message and reload the server's version, so the screen never disagrees with the database for long.
+
+### Security
+
+- Every route is behind `requireAuth`. There is no route that takes a cart id from the client.
+- Ownership is part of each query (`WHERE ca.user_id = $1`), so one customer can't change another's item. Other customers' item ids return 404, which reveals nothing.
+- Input is validated with zod: ids are positive integers, quantities are 1 to 20, merge ids are UUIDs.
+- The client never sends a price that the server uses.
+
+### Concurrency
+
+- Cart changes lock the cart row first. Concurrent changes from one customer run in sequence.
+- Adding a product uses `INSERT … ON CONFLICT (cart_id, product_id) DO UPDATE`, so two simultaneous adds make one line, not two. Tested with 10 concurrent adds.
+- Stock is only changed by the order transaction, which uses the same conditional `UPDATE` as before.
+
+### Migration
+
+Run automatically on API start-up (`MIGRATE_ON_START`), or manually:
+
+```bash
+cd api && npm run migrate
+```
+
+The migration only adds tables, so existing users, products and orders are unchanged. It has no existing carts to convert: carts start empty and fill as customers shop. The rollback statement is in the migration's header comment (`DROP TABLE cart_merges, cart_items, carts`). Migrations only move forward, so the rollback is for emergencies only.
+
+### Testing
+
+```bash
+cd api && npm test     # includes test/cart.test.ts (28 cart tests)
+cd web && npm test     # cart reducer, server state and checkout rules
+```
+
+`test/cart.test.ts` covers: add, change quantity, remove, clear; surviving logout, another device, two days and three weeks; ownership; concurrent adds; out-of-stock, limited, unavailable and price-change states; price acknowledgement; checkout using the database price; ordered lines leaving the cart; guest merge (combining, retries, another store, unavailable products, the cap of 20); input validation.
+
+A browser test (not in the repo) drove the running app with Playwright: guest cart, login merge, reopen in a new browser context, logout and login, a second device, the out-of-stock block, the price-change notice, the limited-stock block, rapid clicks and revalidation on return. All 19 checks passed.
+
 ## Run it
 
 ### With Docker (one command)
@@ -182,8 +357,8 @@ the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md
 
 ```bash
 docker compose --profile test up -d db-test   # throwaway test database
-cd api && npm test                            # 132 API tests: checkout, payments, riders, outbox, accounts, live, ...
-cd web && npm test                            # cart logic
+cd api && npm test                            # 178 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
+cd web && npm test                            # cart logic, server cart state, checkout rules
 ```
 Concurrency tests fire 10 simultaneous requests and check the database afterwards.
 Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:6380 npm test`.
@@ -202,6 +377,13 @@ Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:638
 | GET | /api/categories | – | 200 | |
 | GET | /api/stores/:storeId/slots | – | 200 | 400, 404 |
 | GET | /api/stores/:storeId/products?q=&category=&limit=&cursor= | – | 200 | 400, 404 |
+| GET | /api/cart | user | 200 | 401 |
+| POST | /api/cart/items | user | 200 | 400, 401, 404, 409 |
+| PATCH | /api/cart/items/:itemId | owner | 200 | 400, 401, 404 |
+| DELETE | /api/cart/items/:itemId | owner | 200 | 401, 404 |
+| DELETE | /api/cart | user | 200 | 401 |
+| POST | /api/cart/merge | user | 200 | 400, 401, 404 |
+| POST | /api/cart/validate | user | 200 | 400, 401 |
 | POST | /api/orders (header `Idempotency-Key`) | user | 201 | 400, 401, 409, 422 |
 | GET | /api/orders | user | 200 | 401 |
 | GET | /api/orders/:id | owner | 200 | 401, 404 |

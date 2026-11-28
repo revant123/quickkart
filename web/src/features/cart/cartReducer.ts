@@ -7,6 +7,9 @@
 
 export const MAX_QTY = 20; // the API accepts at most 20 of one item per order
 
+/** Availability of one line, as the server works it out (saved carts only). */
+export type ItemStatus = 'ok' | 'limited' | 'out_of_stock' | 'unavailable';
+
 export type CartItem = {
   productId: number;
   name: string;
@@ -14,6 +17,13 @@ export type CartItem = {
   category: string;
   pricePaise: number;
   quantity: number;
+  // Filled in from the server for a saved cart. Guest carts leave them out.
+  itemId?: number;
+  imageUrl?: string | null;
+  pricePaiseSeen?: number;
+  priceChanged?: boolean;
+  availableQty?: number | null;
+  status?: ItemStatus;
 };
 
 export type CartState = { storeId: number | null; items: CartItem[] };
@@ -22,7 +32,9 @@ export type CartAction =
   | { type: 'add'; storeId: number; item: Omit<CartItem, 'quantity'> }
   | { type: 'setQty'; productId: number; quantity: number }
   | { type: 'remove'; productId: number }
-  | { type: 'clear' };
+  | { type: 'clear' }
+  // Replace the whole cart with the server's copy (after any saved-cart change)
+  | { type: 'hydrate'; cart: CartState };
 
 export const emptyCart: CartState = { storeId: null, items: [] };
 
@@ -58,8 +70,14 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
     }
     case 'clear':
       return emptyCart;
+    case 'hydrate':
+      return action.cart;
   }
 }
+
+/** Checkout is possible only when every line can be bought in the quantity shown. */
+export const canCheckout = (s: CartState) =>
+  s.items.length > 0 && s.items.every((i) => i.status === undefined || i.status === 'ok');
 
 export const cartCount = (s: CartState) => s.items.reduce((n, i) => n + i.quantity, 0);
 export const cartTotal = (s: CartState) => s.items.reduce((n, i) => n + i.quantity * i.pricePaise, 0);

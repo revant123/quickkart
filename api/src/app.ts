@@ -14,6 +14,7 @@ import { addressesRouter, locationRouter } from './modules/location/routes.js';
 import { paymentsRouter, razorpayWebhook } from './modules/payments/routes.js';
 import { adminRidersRouter, riderRouter } from './modules/rider/routes.js';
 import { adminStoresRouter } from './modules/stores/admin.js';
+import { cartRouter } from './modules/cart/routes.js';
 import { createLimiters, DEFAULT_LIMITS, noLimit, type RateLimits } from './middleware/rateLimit.js';
 
 export type AppOptions = {
@@ -63,6 +64,8 @@ export function buildApp(options: AppOptions = {}) {
   app.use('/api/rider', requireAuth, requireRole('rider'), riderRouter);
   app.use('/api', publicImagesRouter);
   app.use('/api/orders', createOrdersRouter(limiter.checkout));
+  // The persistent cart: logged-in customers only (their own cart, nobody else's)
+  app.use('/api/cart', requireAuth, cartRouter);
   // Every admin route: must be logged in (401) AND be an admin (403)
   app.use('/api/admin', requireAuth, requireRole('admin'), adminRouter, adminImagesRouter, adminRidersRouter, adminStoresRouter);
 

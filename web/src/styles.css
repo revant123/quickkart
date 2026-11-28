@@ -1743,3 +1743,85 @@ th.num {
     min-width: 16px;
   }
 }
+
+/* ---------- saved cart: checkout summary and line warnings ---------- */
+
+.cs-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cs-toggle > span:first-child { flex: 1; }
+.cs-toggle-total { font-variant-numeric: tabular-nums; }
+.cs-problems { color: var(--chilli); }
+.cs-chevron { color: var(--muted, #5b6b60); }
+
+.cs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cs-line {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.cs-line.problem {
+  background: var(--chilli-bg);
+  border-radius: var(--r-control);
+  border-bottom-color: transparent;
+}
+.cs-thumb {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-control);
+  background: var(--herb);
+  color: var(--muted, #5b6b60);
+  font-size: var(--step--1);
+  text-transform: lowercase;
+}
+.cs-thumb.has-photo { padding: 0; background: var(--paper); }
+.cs-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-name { font-weight: 600; line-height: 1.3; }
+.cs-amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cs-subtotal { padding-top: 10px; }
+
+.oos-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--chilli);
+  color: #fff;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+.line-warning-oos { color: var(--chilli); }
+.line-notice {
+  margin-top: 4px;
+  font-size: var(--step--1);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .cs-toggle { display: none; } /* desktop: the list is always open */
+  .cs-list { max-height: 340px; overflow-y: auto; }
+  .cs-list[hidden] { display: block; } /* desktop: always shown, whatever the width was on load */
+}

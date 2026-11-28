@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, errorMessage } from '../api/client';
 import type { Address, PaymentMethod, PlacedOrder, Slot } from '../api/types';
 import { useCart } from '../features/cart/CartContext';
-import { cartTotal } from '../features/cart/cartReducer';
+import { canCheckout, cartTotal } from '../features/cart/cartReducer';
+import { CheckoutCartSummary } from '../features/cart/CheckoutCartSummary';
 import { useStore } from '../features/store/StoreContext';
 import { formatPaise, formatDay, formatTime, kmBetween } from '../lib/format';
 import { Empty, ErrorNote, Spinner } from '../components/Feedback';
@@ -17,7 +18,7 @@ import { VerifyEmailNotice } from './AccountPages';
 type Attempt = { payload: string; key: string };
 
 export function CheckoutPage() {
-  const { cart, dispatch } = useCart();
+  const { cart, dispatch, refresh } = useCart();
   const { stores } = useStore();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -32,6 +33,11 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('online');
   const [slotId, setSlotId] = useState<number | null>(null);
   const [touched, setTouched] = useState(false);
+
+  // Re-check stock and prices as soon as the customer reaches checkout
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   const slots = useQuery({
     queryKey: ['slots', storeId],
@@ -68,7 +74,7 @@ export function CheckoutPage() {
           /* shown on the order page */
         }
       }
-      dispatch({ type: 'clear' }); // after the payment window, so the page behind it stays put
+      refresh(); // the ordered lines have left the saved cart; re-read what remains (after the payment window, so the page behind it stays put)
       navigate(`/orders/${order.orderId}`, { replace: true, state: { justPlaced: true } });
     },
     onError: (err) => {
@@ -111,6 +117,9 @@ export function CheckoutPage() {
       ? (placeOrder.error.details as { productId?: number } | undefined)?.productId
       : undefined;
   const soldOutItem = cart.items.find((i) => i.productId === soldOutId);
+
+  // Every line must be orderable in the quantity shown (sold-out or low-stock lines block payment)
+  const ready = canCheckout(cart);
 
   const submit = () => {
     setTouched(true);
@@ -249,32 +258,8 @@ export function CheckoutPage() {
           </section>
         </div>
 
-        <aside className="panel" aria-labelledby="summary-title">
-          <div className="section-title">
-            <h2 id="summary-title">Your order</h2>
-          </div>
-          {cart.items.map((i) => (
-            <div
-              key={i.productId}
-              className={`summary-line${i.productId === soldOutId ? ' problem' : ''}`}
-            >
-              <span>
-                {i.quantity} × {i.name}
-              </span>
-              <span>{formatPaise(i.quantity * i.pricePaise)}</span>
-            </div>
-          ))}
-          <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '10px 0' }} />
-          <div className="total-row">
-            <span>Total</span>
-            <span>{formatPaise(cartTotal(cart))}</span>
-          </div>
-          <p className="muted small">
-            Prices are confirmed when you place the order.{' '}
-            {paymentMethod === 'online'
-              ? 'Your items are held for 15 minutes while you pay.'
-              : 'You pay the rider in cash.'}
-          </p>
+        <aside className="panel" aria-label="Order summary and payment">
+          <CheckoutCartSummary />
 
           {placeOrder.isError && (
             <div className="notice error" role="alert">
@@ -297,7 +282,7 @@ export function CheckoutPage() {
             </div>
           )}
 
-          <button className="btn btn-primary btn-block" onClick={submit} disabled={placeOrder.isPending || unverified}>
+          <button className="btn btn-primary btn-block" onClick={submit} disabled={placeOrder.isPending || unverified || !ready}>
             {placeOrder.isPending
               ? paymentMethod === 'online' ? 'Opening payment…' : 'Placing order…'
               : paymentMethod === 'online'
