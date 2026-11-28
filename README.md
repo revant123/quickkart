@@ -32,6 +32,10 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
   delivered, cancelled, refunded), sent through a transactional outbox with retries.
 - **Riders**: a phone-friendly Deliveries page; riders pick up packed orders (one rider per
   order, even if five tap at once), get directions, mark delivered and cash collected.
+- **Batching**: a rider can carry up to 3 orders on one trip. An order joins the bike only if
+  its drop-off adds at most 5 minutes of travel (cheapest insertion; see
+  [batching.ts](api/src/modules/rider/batching.ts)). Otherwise the pickup is refused and the
+  order stays packed for another rider.
 - **Live**: stock, "only 3 left" warnings, delivery-slot places and order status update on
   screen the moment they change, with no reload. If an item in your cart sells out, the
   cart tells you.
@@ -80,6 +84,7 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
 | Paying online without overselling or blocking | Stock locked while a gateway responds; a closed tab loses a paid order | Reserve in one transaction (`PENDING_PAYMENT`), call the gateway outside it, confirm by HMAC signature AND webhook (deduplicated), expire after 15 min, refund late money | [payment tests](api/test/payments.test.ts), [ADR 0008](docs/adr/0008-online-payments-pending-order-webhook-expiry-refund.md) |
 | Emails that lie | "Order placed" sent for an order that rolled back, or never sent | Transactional outbox: message saved in the same transaction, sent by a job with retries | [outbox tests](api/test/outbox.test.ts), [ADR 0009](docs/adr/0009-notifications-through-a-transactional-outbox.md) |
 | Two riders, one order | Five riders tap "Pick up" together | Conditional `UPDATE ... WHERE status = 'PACKED' AND rider_id IS NULL`: exactly one wins | [rider tests](api/test/rider.test.ts) |
+| Batching riders | One rider taps four nearby orders at once | The rider's row lock serialises their pickups, so the 3-order cap holds | [batching tests](api/test/batching.test.ts) |
 | Delivering too far | A Mohali store accepts a Zirakpur address | Haversine distance in SQL, checked at checkout (and in the browser first) | [location tests](api/test/location.test.ts) |
 
 ### The race condition, live
@@ -357,7 +362,7 @@ the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md
 
 ```bash
 docker compose --profile test up -d db-test   # throwaway test database
-cd api && npm test                            # 178 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
+cd api && npm test                            # 194 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
 cd web && npm test                            # cart logic, server cart state, checkout rules
 ```
 Concurrency tests fire 10 simultaneous requests and check the database afterwards.
@@ -410,7 +415,7 @@ Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:638
 | POST | /api/orders/:id/payment/verify | owner | 200 | 400, 404, 409 |
 | POST | /api/payments/razorpay/webhook | Razorpay (signed) | 200 | 400 |
 | GET | /api/rider/orders, /api/rider/live | rider | 200 | 401, 403 |
-| POST | /api/rider/orders/:id/pickup, /deliver | rider | 200 | 404, 409 |
+| POST | /api/rider/orders/:id/pickup, /deliver | rider | 200 | 404, 409 (`already_taken`, `not_on_the_way`, `trip_full`) |
 | GET, POST, DELETE | /api/admin/riders | admin | 200, 204 | 403, 404, 409 |
 | GET, POST, PATCH | /api/admin/stores, /api/admin/stores/:id | admin | 200, 201 | 403, 404, 409 |
 

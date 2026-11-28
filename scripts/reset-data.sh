@@ -9,7 +9,7 @@ echo "Wiping data and loading fresh sample data (takes about a minute)..."
 {
   echo "TRUNCATE users, stores, categories, products, store_inventory, delivery_slots,"
   echo "         orders, order_items, idempotency_keys, product_images, addresses,"
-  echo "         payments, payment_events, user_tokens, outbox, carts, cart_items, cart_merges"
+  echo "         payments, payment_events, user_tokens, outbox, carts, cart_items, cart_merges, delivery_trips"
   echo "         RESTART IDENTITY CASCADE;"
   cat db/seed/seed.sql
 } | $PSQL
