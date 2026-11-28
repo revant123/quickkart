@@ -4,6 +4,8 @@
 
 **Live demo: [quickkart-acdk.onrender.com](https://quickkart-acdk.onrender.com)** (free hosting: the first visit after a quiet spell takes about a minute to wake up)
 
+**Built with AI assistance:** I used Claude as a tutor for the core and as a code generator for later features. [How I worked with it →](AI_WORKFLOW.md)
+
 A multi-store quick-commerce platform, inspired by 10-minute grocery delivery apps.
 Customers find the dark store that delivers to them, pick a 30-minute delivery slot, and pay
 online (Razorpay) or in cash; store staff pack orders and riders deliver them. Built to show what goes wrong when many people
