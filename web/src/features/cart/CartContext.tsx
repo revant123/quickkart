@@ -180,12 +180,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const dispatch = useCallback(
     (action: CartAction) => {
-      const next = cartReducer(cartRef.current, action);
-      apply(next);
       if (!savedRef.current) {
-        writeStorage(GUEST_KEY, next); // a guest's cart stays in this browser
+        // A guest's cart stays in this browser. Build on what is stored NOW, not on this
+        // tab's copy: another tab may have changed it since this tab last read it.
+        const next = cartReducer(readStorage<CartState>(GUEST_KEY, emptyCart), action);
+        apply(next);
+        writeStorage(GUEST_KEY, next);
         return;
       }
+      const next = cartReducer(cartRef.current, action);
+      apply(next);
       if (action.type === 'add') {
         enqueue(() => addServerItem(action.storeId, action.item.productId));
       } else if (action.type === 'setQty') {
@@ -222,6 +226,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     apply(readStorage<CartState>(GUEST_KEY, emptyCart));
     enqueue(syncJob);
   }, [userId, me.isPending, apply, enqueue, syncJob]);
+
+  // A guest's cart changed in another tab of this browser: show that change here too
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (savedRef.current) return; // a saved cart lives on the server, not in this browser
+      if (e.key !== GUEST_KEY && e.key !== null) return; // null: the browser's storage was cleared
+      apply(readStorage<CartState>(GUEST_KEY, emptyCart));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [apply]);
 
   // Coming back to the website (another tab, or the phone unlocked) re-checks stock and prices
   useEffect(() => {
