@@ -64,7 +64,7 @@ export function errorMessage(err: unknown): string {
     rate_limited: 'Too many attempts. Wait a few minutes and try again.',
     unauthenticated: 'Log in to continue.',
     internal_error: 'The server hit a problem. Try again in a moment.',
-    pincode_unknown: 'We don’t know that pincode yet. We deliver in Chandigarh, Mohali and Panchkula.',
+    pincode_unknown: 'We don’t know that pincode yet. Check it, or use your current location.',
     outside_delivery_area: 'This store doesn’t deliver to that address. Pick another address or a nearer store.',
     address_not_found: 'That address no longer exists. Pick another one.',
     too_many_addresses: 'You can save up to 10 addresses. Delete one first.',
