@@ -83,9 +83,8 @@ function LocationDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  const delivering = result?.found.stores.filter((s) => s.delivers) ?? [];
-  // The nearest few are what matter; with stores in many cities the full list is long
-  const shown = result ? result.found.stores.slice(0, Math.max(5, delivering.length)) : [];
+  // Only stores that really deliver to this area are shown. Far stores are left out.
+  const shown = result ? result.found.stores.filter((s) => s.delivers) : [];
   const approximate = result && result.found.point.precise === false;
 
   return (
@@ -105,9 +104,9 @@ function LocationDialog({ onClose }: { onClose: () => void }) {
       {result && (
         <div className="store-results" aria-live="polite">
           <p className="small muted">
-            {delivering.length
-              ? `${delivering.length === 1 ? 'This store delivers' : 'These stores deliver'} to ${result.where.label}:`
-              : `No store delivers to ${result.where.label} yet. Stores deliver within ${result.found.stores[0]?.radius_km ?? 7} km. The nearest:`}
+            {shown.length
+              ? `${shown.length === 1 ? 'This store delivers' : 'These stores deliver'} to ${result.where.label}:`
+              : `No store delivers to ${result.where.label} yet.`}
           </p>
           {approximate && (
             <p className="small muted">
@@ -116,16 +115,15 @@ function LocationDialog({ onClose }: { onClose: () => void }) {
           )}
           <ul>
             {shown.map((s) => (
-              <li key={s.id} className={s.delivers ? '' : 'far'}>
+              <li key={s.id}>
                 <div>
                   <strong>{s.name}</strong>
                   <div className="muted small">
-                    {s.address} · {s.distance_km.toLocaleString('en-IN')} km {s.delivers ? '' : '(too far to deliver)'}
+                    {s.address} · {s.distance_km.toLocaleString('en-IN')} km
                   </div>
                 </div>
-                <button className={`btn btn-sm ${s.delivers ? 'btn-primary' : 'btn-ghost'}`}
-                  onClick={() => choose(Number(s.id))}>
-                  {Number(s.id) === storeId ? 'Keep' : s.delivers ? 'Shop here' : 'Browse'}
+                <button className="btn btn-sm btn-primary" onClick={() => choose(Number(s.id))}>
+                  {Number(s.id) === storeId ? 'Keep' : 'Shop here'}
                 </button>
               </li>
             ))}
