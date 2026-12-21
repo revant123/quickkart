@@ -21,8 +21,8 @@ go out **if and only if** the change it describes really happened. Two naive ord
 - **Delivery is at least once.** If the process dies after sending but before marking
   `sent`, the lease runs out and the message goes again. A duplicate "order placed" email
   is far better than none.
-- **Email over SMTP** (nodemailer): Mailpit in Docker Compose, so every message can be read
-  at http://localhost:8025 without sending anything real; Resend's SMTP when deployed.
+- **Email:** Resend when deployed; locally every message is printed in the API log, so
+  nothing real is sent. Any SMTP server can be plugged in with `SMTP_URL` (nodemailer).
 - **SMS without an SMS provider:** there is no free SMS gateway, so texts go to the same
   inbox as `<phone>@sms.quickkart.test` with the subject "SMS to +91 ...". Swapping in a
   real provider means changing one function (`toMail`).
