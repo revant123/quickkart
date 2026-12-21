@@ -58,9 +58,9 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
 |---|---|
 | ![Location picker](docs/images/location.png) | ![Order awaiting payment](docs/images/awaiting-payment.png) |
 
-| Rider's phone | Every email and SMS, in the test inbox |
-|---|---|
-| ![Rider deliveries page](docs/images/rider.png) | ![Mailpit inbox](docs/images/inbox.png) |
+| Rider's phone |
+|---|
+| ![Rider deliveries page](docs/images/rider.png) |
 
 ## Engineering challenges solved
 
@@ -121,7 +121,7 @@ flowchart LR
   api -.->|"catalog cache, rate limits"| redis[("Redis")]
   db -.->|"NOTIFY on commit"| api
   api -.->|"live updates (SSE)"| browser
-  api -.->|"emails, SMS (outbox)"| mail["Mailpit / Resend"]
+  api -.->|"emails, SMS (outbox)"| mail["Resend"]
   api <-->|"payments, webhooks"| rzp["Razorpay"]
 ```
 
@@ -313,8 +313,8 @@ cp .env.example .env
 docker compose up -d --build
 docker compose exec -T db psql -U quickkart -d quickkart < db/seed/seed.sql   # sample data, once
 ```
-Open **http://localhost:8080**. Register, then open the test inbox at **http://localhost:8025**
-and click the "Confirm your email" link. To use the admin area, run
+Open **http://localhost:8080**. Register, then run `docker compose logs api | grep -A3 "Confirm your email"`
+and open the link printed there. To use the admin area, run
 `bash scripts/make-admin.sh you@example.com` and refresh the page. Riders are added from
 Admin → Riders.
 
@@ -328,7 +328,6 @@ UPI id `success@razorpay`.
 | api | Express API; scale with `docker compose up -d --scale api=3` | only through nginx |
 | db | PostgreSQL 18, data in the `pgdata` volume | localhost:5432 |
 | redis | catalog cache, shared rate-limit counters | inside Docker only |
-| mailpit | catches every email and SMS | http://localhost:8025 |
 | k6 | load tester | `bash scripts/load-test.sh catalog` or `checkout` |
 
 ### For development (live reload)
