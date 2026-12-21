@@ -23,7 +23,7 @@ const Env = z.object({
   // Customers must verify their email before ordering (off in tests and load tests)
   REQUIRE_VERIFIED_EMAIL: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 
-  // Email: an SMTP server (Mailpit locally, Resend when deployed). Empty = print to the log.
+  // Email: an optional SMTP server. Empty = print to the log (local development).
   SMTP_URL: z.string().optional().transform((v) => (v ? v : undefined)),
   // Resend's HTTPS API (used instead of SMTP when set: Render's free plan blocks SMTP ports)
   RESEND_API_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
