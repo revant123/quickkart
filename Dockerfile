@@ -1,6 +1,6 @@
 # One container for hosting (Render): the API also serves the built website.
 #   docker build -t quickkart .   ->   docker run -p 10000:10000 -e DATABASE_URL=... quickkart
-# Local development still uses docker-compose.yml (nginx + API + PostgreSQL + Redis + Mailpit).
+# Local development still uses docker-compose.yml (nginx + API + PostgreSQL + Redis).
 
 # ---- 1. Build the React app into static files -------------------------------
 FROM node:24-slim AS web

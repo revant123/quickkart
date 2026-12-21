@@ -33,14 +33,14 @@ docker compose up -d --build
 docker compose logs api | grep -i migrat      # expect: migrated: 0004_commerce
 ```
 
-Two tabs to keep open:
+Keep open:
 - the shop: **http://localhost:8080**
-- the test inbox: **http://localhost:8025** (every email and SMS lands here; nothing is really sent)
+- the API log: `docker compose logs -f api` (every email and SMS is printed here; nothing is really sent)
 
 ## 4. Try it as a customer
 
-1. **Register** a new account. The shop says "Confirm your email". In the inbox, open
-   "Confirm your email for QuickKart" and click the button.
+1. **Register** a new account. The shop says "Confirm your email". In the API log, find
+   "Confirm your email for QuickKart" and open the link.
    *Your older accounts aren't confirmed yet:* log in, go to **Account → Send the link again**.
 2. **Location:** click "Set your location" (top left), type **160012**, then **Find stores**.
    QuickKart North is nearest. Try **140603** (Zirakpur): no store delivers that far.

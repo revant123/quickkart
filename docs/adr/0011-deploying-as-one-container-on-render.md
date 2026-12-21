@@ -4,8 +4,8 @@
 
 ## Context
 QuickKart should be online at a public HTTPS address: for demos, and because Razorpay
-webhooks need one. Budget: zero. Locally it runs as five containers (nginx, API,
-PostgreSQL, Redis, Mailpit). Render's free plan offers web services, one PostgreSQL and
+webhooks need one. Budget: zero. Locally it runs as four containers (nginx, API,
+PostgreSQL, Redis). Render's free plan offers web services, one PostgreSQL and
 one Key Value (Redis) instance, with limits: services sleep after 15 minutes idle (about a
 minute to wake), no shell, outbound SMTP ports 25/465/587 blocked, and the free database
 expires after 30 days.

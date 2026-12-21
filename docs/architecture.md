@@ -29,14 +29,14 @@ flowchart LR
     api["api: Express 5 + TypeScript<br/>stateless, scale with --scale api=N"]
     db[("db: PostgreSQL 18<br/>stock, slots, orders,<br/>idempotency keys")]
     redis[("redis<br/>catalog cache,<br/>rate-limit counters")]
-    mailpit["mailpit<br/>test inbox :8025"]
   end
   razorpay["Razorpay<br/>(test mode)"]
+  resend["Resend<br/>email API"]
   browser -->|"HTTP :8080"| web
   web -->|"/api/* to api:4000"| api
   api -->|"SQL, pooled connections"| db
   api -.->|"cache-aside, 30 s TTL"| redis
-  api -.->|"outbox job: emails, SMS"| mailpit
+  api -.->|"outbox job: emails, SMS"| resend
   api <-->|"orders, refunds / webhooks"| razorpay
   browser -.->|"payment window"| razorpay
 ```
