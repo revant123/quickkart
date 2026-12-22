@@ -18,7 +18,7 @@ patch() { curl -s -b "$1" -X PATCH "$API$2" -H 'Content-Type: application/json' 
 TS="$(date +%s)"
 SLOT="$(sql "SELECT id FROM delivery_slots WHERE store_id = 1 AND starts_at > now() AND booked + 2 <= capacity ORDER BY starts_at LIMIT 1")"
 if [ -z "$SLOT" ]; then
-  echo "No free delivery slots. Run: docker compose exec -T db psql -U quickkart -d quickkart < db/queries/add-slots.sql"
+  echo "No free delivery slots. Run: docker compose exec -T db psql -U quickkart -d quickkart < backend/database/queries/add-slots.sql"
   exit 1
 fi
 PRODUCT="$(sql "SELECT product_id FROM store_inventory WHERE store_id = 1 AND stock >= 5 AND is_listed ORDER BY product_id LIMIT 1")"

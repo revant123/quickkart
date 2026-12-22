@@ -8,7 +8,7 @@ deleted regularly. Login, sign-up and checkout need protection from abuse. And t
 still run on a free hosting tier, which has no separate worker or cron service.
 
 ## Decision
-- **Migrations:** numbered SQL files in `api/migrations/`, each applied once inside a
+- **Migrations:** numbered SQL files in `backend/database/migrations/`, each applied once inside a
   transaction and recorded in `schema_migrations`. The API applies pending ones at start-up
   under a PostgreSQL **advisory lock**, so several containers starting together take turns.
   `0001_baseline` uses `IF NOT EXISTS`, so databases created before migrations upgrade cleanly.

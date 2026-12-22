@@ -11,7 +11,7 @@ echo "Wiping data and loading fresh sample data (takes about a minute)..."
   echo "         orders, order_items, idempotency_keys, product_images, addresses,"
   echo "         payments, payment_events, user_tokens, outbox, carts, cart_items, cart_merges"
   echo "         RESTART IDENTITY CASCADE;"
-  cat db/seed/seed.sql
+  cat backend/database/seeds/seed.sql
 } | $PSQL
 
 $PSQL -At -c "SELECT 'Done: ' || (SELECT count(*) FROM products) || ' products, ' ||
