@@ -66,26 +66,26 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
 
 | Problem | What could go wrong | Solution | Proof |
 |---|---|---|---|
-| Last item purchased twice | 10 people buy the last carton; all 10 succeed | Atomic conditional `UPDATE … WHERE stock >= qty` inside one transaction, fixed lock order | [race demo](api/test/race-demo.test.ts), [checkout tests](api/test/checkout.test.ts) |
+| Last item purchased twice | 10 people buy the last carton; all 10 succeed | Atomic conditional `UPDATE … WHERE stock >= qty` inside one transaction, fixed lock order | [race demo](backend/test/race-demo.test.ts), [checkout tests](backend/test/checkout.test.ts) |
 | Duplicate checkout requests | The phone retries after a timeout and the customer is charged twice | Idempotency keys, saved in the same transaction as the order | checkout tests 3–5 |
 | Too many delivery bookings | A slot for 5 gets 8 orders | Atomic `UPDATE … WHERE booked < capacity` + `CHECK (booked <= capacity)` | checkout test 2 |
-| Same product in different stores | Prices and stock differ per store | `store_inventory` junction table keyed by (store, product) | [schema](api/migrations/0001_baseline.sql) |
-| Slow product search | Every search scans 50,000 products | Trigram index (19 ms → 0.5 ms for a rare term), keyset pagination | [EXPLAIN script](db/queries/search-explain.sql) |
-| Repeated expensive reads | Popular searches sort hundreds of rows every time | Redis cache-aside with versioned keys; checkout never reads the cache | [cache tests](api/test/cache.test.ts) |
+| Same product in different stores | Prices and stock differ per store | `store_inventory` junction table keyed by (store, product) | [schema](backend/database/migrations/0001_baseline.sql) |
+| Slow product search | Every search scans 50,000 products | Trigram index (19 ms → 0.5 ms for a rare term), keyset pagination | [EXPLAIN script](backend/database/queries/search-explain.sql) |
+| Repeated expensive reads | Popular searches sort hundreds of rows every time | Redis cache-aside with versioned keys; checkout never reads the cache | [cache tests](backend/test/cache.test.ts) |
 | Setup differs between machines | "Works on my machine" | Docker Compose: one command, health checks, volumes | [docker-compose.yml](docker-compose.yml) |
-| Shoppers see out-of-date stock | Someone buys an item another shopper is looking at | `pg_notify` inside the transaction (sent only on commit) → `LISTEN` in every API container → Server-Sent Events to browsers | [live tests](api/test/live.test.ts) |
-| Password guessing and abuse | Bots hammer login or checkout | Rate limits shared across containers via Redis; 429 with `RateLimit` headers | [security tests](api/test/security.test.ts) |
+| Shoppers see out-of-date stock | Someone buys an item another shopper is looking at | `pg_notify` inside the transaction (sent only on commit) → `LISTEN` in every API container → Server-Sent Events to browsers | [live tests](backend/test/live.test.ts) |
+| Password guessing and abuse | Bots hammer login or checkout | Rate limits shared across containers via Redis; 429 with `RateLimit` headers | [security tests](backend/test/security.test.ts) |
 | Sessions can't be revoked | A stolen token or a removed admin keeps working | Token version + role checked against the database on every request; "log out everywhere" | security tests |
-| Changing the schema of a live database | Editing tables by hand on each machine | Numbered migrations applied at start-up under an advisory lock | [migrations](api/migrations/) |
-| Paying online without overselling or blocking | Stock locked while a gateway responds; a closed tab loses a paid order | Reserve in one transaction (`PENDING_PAYMENT`), call the gateway outside it, confirm by HMAC signature AND webhook (deduplicated), expire after 15 min, refund late money | [payment tests](api/test/payments.test.ts), [ADR 0008](docs/adr/0008-online-payments-pending-order-webhook-expiry-refund.md) |
-| Emails that lie | "Order placed" sent for an order that rolled back, or never sent | Transactional outbox: message saved in the same transaction, sent by a job with retries | [outbox tests](api/test/outbox.test.ts), [ADR 0009](docs/adr/0009-notifications-through-a-transactional-outbox.md) |
-| Two riders, one order | Five riders tap "Pick up" together | Conditional `UPDATE ... WHERE status = 'PACKED' AND rider_id IS NULL`: exactly one wins | [rider tests](api/test/rider.test.ts) |
-| Delivering too far | A Mohali store accepts a Zirakpur address | Haversine distance in SQL, checked at checkout (and in the browser first) | [location tests](api/test/location.test.ts) |
+| Changing the schema of a live database | Editing tables by hand on each machine | Numbered migrations applied at start-up under an advisory lock | [migrations](backend/database/migrations/) |
+| Paying online without overselling or blocking | Stock locked while a gateway responds; a closed tab loses a paid order | Reserve in one transaction (`PENDING_PAYMENT`), call the gateway outside it, confirm by HMAC signature AND webhook (deduplicated), expire after 15 min, refund late money | [payment tests](backend/test/payments.test.ts), [ADR 0008](docs/adr/0008-online-payments-pending-order-webhook-expiry-refund.md) |
+| Emails that lie | "Order placed" sent for an order that rolled back, or never sent | Transactional outbox: message saved in the same transaction, sent by a job with retries | [outbox tests](backend/test/outbox.test.ts), [ADR 0009](docs/adr/0009-notifications-through-a-transactional-outbox.md) |
+| Two riders, one order | Five riders tap "Pick up" together | Conditional `UPDATE ... WHERE status = 'PACKED' AND rider_id IS NULL`: exactly one wins | [rider tests](backend/test/rider.test.ts) |
+| Delivering too far | A Mohali store accepts a Zirakpur address | Haversine distance in SQL, checked at checkout (and in the browser first) | [location tests](backend/test/location.test.ts) |
 
 ### The race condition, live
 
 ```bash
-cd api && npm run demo:race
+cd backend && npm run demo:race
 ```
 ```
 NAIVE: 10 buyers, 1 in stock -> 10 orders created, stock now 0   <-- OVERSOLD by 9
@@ -126,6 +126,7 @@ flowchart LR
 ```
 
 More diagrams (data model, checkout sequence, order state machine): [docs/architecture.md](docs/architecture.md).
+How the code is organised (routes → middleware → controllers → services → repositories), with one request traced through every layer: [docs/clean-architecture.md](docs/clean-architecture.md).
 Design decisions and their trade-offs: [docs/adr/](docs/adr/).
 
 ## Persistent Shopping Cart Architecture
@@ -143,7 +144,7 @@ A logged-in customer's cart is saved in PostgreSQL. It survives logging out, clo
 | Area | Implementation |
 |---|---|
 | Database | Migration `0008_persistent_cart.sql`: `carts`, `cart_items`, `cart_merges` |
-| Server logic | `api/src/modules/cart/service.ts` (all cart rules); `routes.ts` (HTTP, validation) |
+| Server logic | `backend/src/services/cart.service.ts` (all cart rules), `repositories/cart.repository.ts` (SQL), `routes/cart.routes.ts` + `validators/cart.validator.ts` (HTTP, validation) |
 | Checkout | `placeOrder` removes the ordered lines from the saved cart, in the same transaction as the order |
 | Browser | `CartProvider` syncs with the server when logged in; `CheckoutCartSummary` on checkout; `CartLineStatus` shared with the drawer |
 
@@ -287,7 +288,7 @@ Bad input returns 400 `validation_failed`. Unknown ids return 404. Prices and st
 Run automatically on API start-up (`MIGRATE_ON_START`), or manually:
 
 ```bash
-cd api && npm run migrate
+cd backend && npm run migrate
 ```
 
 The migration only adds tables, so existing users, products and orders are unchanged. It has no existing carts to convert: carts start empty and fill as customers shop. The rollback statement is in the migration's header comment (`DROP TABLE cart_merges, cart_items, carts`). Migrations only move forward, so the rollback is for emergencies only.
@@ -295,8 +296,8 @@ The migration only adds tables, so existing users, products and orders are uncha
 ### Testing
 
 ```bash
-cd api && npm test     # includes test/cart.test.ts (28 cart tests)
-cd web && npm test     # cart reducer, server state and checkout rules
+cd backend && npm test     # includes test/cart.test.ts (28 cart tests)
+cd frontend && npm test     # cart reducer, server state and checkout rules
 ```
 
 `test/cart.test.ts` covers: add, change quantity, remove, clear; surviving logout, another device, two days and three weeks; ownership; concurrent adds; out-of-stock, limited, unavailable and price-change states; price acknowledgement; checkout using the database price; ordered lines leaving the cart; guest merge (combining, retries, another store, unavailable products, the cap of 20); input validation.
@@ -311,7 +312,7 @@ You need Docker Desktop and Git.
 ```bash
 cp .env.example .env
 docker compose up -d --build
-docker compose exec -T db psql -U quickkart -d quickkart < db/seed/seed.sql   # sample data, once
+docker compose exec -T db psql -U quickkart -d quickkart < backend/database/seeds/seed.sql   # sample data, once
 ```
 Open **http://localhost:8080**. Register, then run `docker compose logs api | grep -A3 "Confirm your email"`
 and open the link printed there. To use the admin area, run
@@ -334,13 +335,13 @@ UPI id `success@razorpay`.
 
 You need Node.js 24 too.
 ```bash
-cp .env.example .env && cp api/.env.example api/.env
+cp .env.example .env && cp backend/.env.example backend/.env
 docker compose up -d db
-cd api && npm install && npm run dev        # applies migrations, then http://localhost:4000/api/health
-docker compose exec -T db psql -U quickkart -d quickkart < db/seed/seed.sql   # sample data, once
-cd web && npm install && npm run dev        # http://localhost:5173 (second terminal)
+cd backend && npm install && npm run dev        # applies migrations, then http://localhost:4000/api/health
+docker compose exec -T db psql -U quickkart -d quickkart < backend/database/seeds/seed.sql   # sample data, once
+cd frontend && npm install && npm run dev        # http://localhost:5173 (second terminal)
 ```
-Schema changes are numbered files in `api/migrations/`; the API applies new ones when it starts
+Schema changes are numbered files in `backend/database/migrations/`; the API applies new ones when it starts
 (or run `npm run migrate`).
 Wipe all data and reload the samples: `bash scripts/reset-data.sh`.
 
@@ -349,15 +350,15 @@ Wipe all data and reload the samples: `bash scripts/reset-data.sh`.
 `render.yaml` describes the whole deployment: one Docker web service (the API also serves
 the website), PostgreSQL and Redis. Render dashboard → **New → Blueprint** → this repo, then
 fill in the secrets it asks for. Migrations, sample data and delivery slots set themselves
-up. Every push to `main` redeploys. Step by step: [docs/batch-c-tasks.md](docs/batch-c-tasks.md);
+up. Every push to `main` redeploys. Step by step: [docs/batch-c-tasks.md](docs/learning-log/batch-c-tasks.md);
 the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md).
 
 ## Tests
 
 ```bash
 docker compose --profile test up -d db-test   # throwaway test database
-cd api && npm test                            # 178 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
-cd web && npm test                            # cart logic, server cart state, checkout rules
+cd backend && npm test                            # 178 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
+cd frontend && npm test                            # cart logic, server cart state, checkout rules
 ```
 Concurrency tests fire 10 simultaneous requests and check the database afterwards.
 Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:6380 npm test`.
@@ -421,29 +422,43 @@ reveal that it exists); 409 = valid request that conflicts with current state; 4
 <summary><b>Project structure</b></summary>
 
 ```
-api/src/
-  modules/auth       register, login, sessions (Argon2id, JWT in httpOnly cookie)
-  modules/catalog    stores, aisles, slots, search with keyset pagination + cache
-  modules/orders     checkout (placeOrder.ts), history, cancel
-  modules/admin      inventory, slots, order status, reports
-  modules/images     product photos: upload (checked by file bytes), serve with cache headers
-  modules/payments   Razorpay + built-in test gateway, verify, webhook, expiry and refund jobs
-  modules/location   nearest store (haversine in SQL), pincodes, saved addresses
-  modules/rider      rider board, race-safe pickup, delivery
-  notifications/     transactional outbox, email and SMS templates, sender job
-  db.ts              pool, withTransaction, withRetry
-  cache.ts           Redis cache-aside with safe fallback
-  live.ts            pg_notify / LISTEN / Server-Sent Events
-  jobs.ts            background jobs, one instance at a time (advisory locks)
-  migrate.ts         numbered SQL migrations (api/migrations/)
-  middleware/        auth (session checked on every request), rate limits
-api/test/            Vitest + Supertest, including concurrency tests
-web/src/             React app: features (auth, store, cart), pages (shop, checkout, orders, admin)
-api/migrations/      the schema, as numbered SQL files
-db/seed/             50,000 realistic sample products
-load/                k6 scripts: catalog browsing, flash-sale checkout
-scripts/             load-test, reset-data, make-admin, try-checkout
-docs/                architecture, ADRs, performance, scaling
+backend/                         Express 5 + TypeScript API (clean, layered architecture)
+  src/
+    server.ts                    entry point: migrate, listen, start jobs, graceful shutdown
+    app.ts                       builds the Express app: global middleware -> routes -> errors
+    routes/                      the API map: URL + middleware chain -> controller
+    middleware/                  authenticate (401), authorize (403), validate (400),
+                                 rate limits (429), idempotency key, error handler, 404
+    controllers/                 HTTP layer: read request, call ONE service, send response
+      admin/                     admin-only controllers (stores, stock, orders, riders, reports)
+    services/                    business rules + transactions (checkout, cart, payments, ...)
+    repositories/                the only layer with SQL, one file per table/area
+    validators/                  Zod schemas for every request body, query and URL param
+    integrations/                outside services: Razorpay / test gateway, email sender
+    realtime/                    pg_notify -> LISTEN -> Server-Sent Events to browsers
+    jobs/                        background jobs, one instance at a time (advisory locks)
+    cache/                       Redis cache-aside with versioned keys and safe fallback
+    database/                    pool, withTransaction, withRetry, migrations runner, seeding
+    templates/                   email and SMS texts
+    config/                      environment variables (validated) and business constants
+    utils/                       HttpError, session cookie (JWT), image type sniffing
+    types/                       shared TypeScript types (SessionUser, Role)
+  database/
+    migrations/                  the schema, as numbered SQL files
+    seeds/                       50,000 realistic sample products
+    queries/                     SQL scripts for practice and EXPLAIN
+  test/                          Vitest + Supertest (183 tests), including concurrency tests
+frontend/                        React + TypeScript app
+  src/
+    pages/                       shop, checkout, orders, account, rider, admin dashboard
+    components/                  shared UI pieces (header, product tile, modal, ...)
+    features/                    feature state and UI: auth, cart, store, location,
+                                 addresses, payments, live updates
+    services/                    apiClient: every call to the backend goes through here
+    hooks/  utils/  types/  styles/
+load-tests/                      k6 scripts: catalog browsing, flash-sale checkout
+scripts/                         load-test, reset-data, make-admin, try-checkout
+docs/                            architecture, clean architecture guide, ADRs, scaling
 ```
 </details>
 

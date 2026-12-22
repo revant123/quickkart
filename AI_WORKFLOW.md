@@ -15,9 +15,9 @@ The goal of this stage was to **understand** a backend, not just have one. It wa
 
 | Day | What I worked through | Evidence |
 |---|---|---|
-| 1 | Docker images vs containers, volumes, ports, `.env`; schema design questions; SQL practice | `docs/notes.md`, `docs/sql-practice.sql` |
+| 1 | Docker images vs containers, volumes, ports, `.env`; schema design questions; SQL practice | `docs/notes.md`, `backend/database/queries/sql-practice.sql` |
 | 2 | Catalog search: measured queries with and without a trigram index; keyset pagination | measurements table in `docs/notes.md` |
-| 3 | Safe checkout: atomic stock and slot updates, idempotency keys; a race demo comparing a naive checkout with the real one | `npm run demo:race`, `naiveCheckout.ts` vs `placeOrder.ts` |
+| 3 | Safe checkout: atomic stock and slot updates, idempotency keys; a race demo comparing a naive checkout with the real one | `npm run demo:race`, `test/support/naiveCheckout.ts` vs `services/checkout.service.ts` |
 | 4 | Order history, cancel, admin APIs and reports | |
 | 5 | React shop and admin dashboard | |
 | 6 | Docker stack, Redis cache, k6 load tests | `docs/performance.md` |

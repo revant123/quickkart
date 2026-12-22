@@ -5,7 +5,7 @@
 ## Context
 Many customers can try to buy the last item, or book the last place in a delivery slot, at
 the same moment. A naive "read stock, check it, write new stock" sequence lets every request
-read the same old value and succeed: the **lost update** anomaly. `api/test/race-demo.test.ts`
+read the same old value and succeed: the **lost update** anomaly. `backend/test/race-demo.test.ts`
 reproduces it: 10 buyers, 1 item in stock, 10 orders created.
 
 A transaction alone does not fix this: under PostgreSQL's default isolation level

@@ -7,7 +7,7 @@
 `search` writes, for each product kind, a contact sheet of up to 8 freely licensed photos
 to scripts/photos/.candidates/ (not committed). Look at them and put the chosen file title
 in scripts/photos/photos.json. `build` downloads each pick, crops it to the shop tile shape,
-saves web/public/img/products/<kind>.webp and writes the credits list the site shows at /credits.
+saves frontend/public/img/products/<kind>.webp and writes the credits list the site shows at /credits.
 
 Only these licences are accepted: public domain, CC0, CC BY, CC BY-SA. CC BY and CC BY-SA
 require credit (author, licence, link), which the /credits page gives.
@@ -20,14 +20,14 @@ from PIL import Image, ImageDraw, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-OUT_DIR = ROOT / 'web/public/img/products'
+OUT_DIR = ROOT / 'frontend/public/img/products'
 CREDITS = OUT_DIR / 'credits.json'
 PICKS = HERE / 'photos.json'
 CAND = HERE / '.candidates'
 API = 'https://commons.wikimedia.org/w/api.php'
 UA = {'User-Agent': 'QuickKart-student-project/1.0 (https://github.com/revant123/quickkart; educational demo)'}
 
-# Tile is 1 : 0.82 (see .swatch in web/src/styles.css). 600 px wide covers 2x screens.
+# Tile is 1 : 0.82 (see .swatch in frontend/src/styles.css). 600 px wide covers 2x screens.
 TILE_W, TILE_H = 600, 492
 
 OK_LICENCE = re.compile(r'^(public domain|pd\b|cc0|cc[ -]by(-sa)?[ -]\d)', re.I)

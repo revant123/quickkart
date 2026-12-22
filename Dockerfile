@@ -5,18 +5,18 @@
 # ---- 1. Build the React app into static files -------------------------------
 FROM node:24-slim AS web
 WORKDIR /web
-COPY web/package*.json ./
+COPY frontend/package*.json ./
 RUN npm ci
-COPY web/ ./
+COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Compile the API (TypeScript -> JavaScript) --------------------------
 FROM node:24-slim AS api
 WORKDIR /api
-COPY api/package*.json ./
+COPY backend/package*.json ./
 RUN npm ci
-COPY api/tsconfig.json ./
-COPY api/src ./src
+COPY backend/tsconfig.json ./
+COPY backend/src ./src
 RUN npm run build
 
 # ---- 3. Run: compiled API + production dependencies + website + migrations ---
@@ -26,11 +26,11 @@ ENV NODE_ENV=production \
     PORT=10000 \
     STATIC_DIR=/app/public \
     SEED_FILE=/app/seed/seed.sql
-COPY api/package*.json ./
+COPY backend/package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=api /api/dist ./dist
-COPY api/migrations ./migrations
-COPY db/seed/seed.sql ./seed/seed.sql
+COPY backend/database/migrations ./database/migrations
+COPY backend/database/seeds/seed.sql ./seed/seed.sql
 COPY --from=web /web/dist ./public
 
 USER node

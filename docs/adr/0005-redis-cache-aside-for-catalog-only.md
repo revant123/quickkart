@@ -23,7 +23,7 @@ Cache-aside in Redis for `GET /api/stores/:id/products` only:
   (search, filter, sort). Price and stock for the ~24 products on the page are read fresh
   with one primary-key lookup, and live updates push changes to open pages. Measured cost:
   "paneer" serves 1,528 req/s instead of 3,061 cache-only, still ~10x the 155 without a
-  cache. Checkout never reads the cache either way (`api/test/cache.test.ts`).
+  cache. Checkout never reads the cache either way (`backend/test/cache.test.ts`).
 - **Never cached:** stock and prices used by checkout, slot capacity, order history,
   anything per user.
 - **Cost:** another service to run; invalidation logic to maintain.

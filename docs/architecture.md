@@ -188,20 +188,21 @@ for a cancelled order, the refund job pays it back. Details: [ADR 0008](adr/0008
 
 ## 7. Code layout
 
-| Folder | Responsibility |
-|---|---|
-| `api/src/modules/auth` | register, login, logout, current user |
-| `api/src/modules/catalog` | stores, aisles, slots, product search with keyset pagination |
-| `api/src/modules/orders` | checkout (`placeOrder.ts`), history, cancel |
-| `api/src/modules/admin` | inventory, slots, order status, reports |
-| `api/src/modules/payments` | gateways (Razorpay, built-in test), verify, webhook, expiry and refund jobs |
-| `api/src/modules/location` | nearest store, pincodes, saved addresses |
-| `api/src/modules/rider` | rider board, race-safe pickup, delivery; admin rider management |
-| `api/src/notifications` | transactional outbox, email/SMS templates, sender job |
-| `api/src/db.ts` | connection pool, `withTransaction`, `withRetry` |
-| `api/src/cache.ts` | Redis cache-aside with versioned keys and safe fallback |
-| `web/src/features` | auth, location picker, addresses, payments, cart, live updates |
-| `web/src/pages` | shop, checkout, orders, account, rider, admin dashboard |
+The backend is layered: each request goes down the layers and back up, and each layer
+only calls the one below it. The full explanation, with a request traced through every
+file, is in [clean-architecture.md](clean-architecture.md).
 
-These module boundaries are where the monolith could be split later if one part ever needs
+| Layer | Folder | Responsibility |
+|---|---|---|
+| Routes | `backend/src/routes` | URL + middleware chain -> controller |
+| Middleware | `backend/src/middleware` | authenticate (401), authorize (403), validate (400), rate limits, errors |
+| Controllers | `backend/src/controllers` | HTTP in and out: read request, call a service, send status + JSON |
+| Services | `backend/src/services` | business rules and transactions: checkout, cart, payments, riders |
+| Repositories | `backend/src/repositories` | all SQL, one file per table or area |
+| Validators | `backend/src/validators` | Zod schemas for bodies, queries and URL params |
+| Integrations | `backend/src/integrations` | Razorpay / built-in test gateway, email sender |
+| Infrastructure | `database/`, `cache/`, `realtime/`, `jobs/`, `config/` | pool and transactions, Redis, SSE, background jobs, env |
+| Frontend | `frontend/src/pages`, `features`, `components`, `services` | screens, feature state, shared UI, API client |
+
+These feature boundaries (one service per area) are where the monolith could be split later if one part ever needs
 to scale or deploy on its own. See [scaling.md](scaling.md) and [ADRs](adr/).
