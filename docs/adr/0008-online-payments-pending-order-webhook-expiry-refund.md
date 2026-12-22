@@ -38,7 +38,7 @@ money for an order that isn't delivered, and never block other shoppers while so
 ## Consequences
 - **Good:** stock is never oversold and never held forever; customers are never charged
   without an order or a refund; checkout throughput is unaffected by the gateway.
-- **Good:** every rule has a test (`api/test/payments.test.ts`), including Razorpay mode
+- **Good:** every rule has a test (`backend/test/payments.test.ts`), including Razorpay mode
   with Razorpay's API replaced by a fake `fetch`.
 - **Cost:** a 15-minute hold means stock can look sold out while people decide to pay.
   Shorter windows trade that against people timing out at the payment page.

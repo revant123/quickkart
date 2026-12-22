@@ -21,9 +21,9 @@ Practise saying the answers out loud. Recalling them from memory is what makes t
    real slot from the database. Switch stores: prices and stock change (`store_inventory`).
    Search "paneer".
 2. **Checkout** (1 min): add items, check out, pick a slot. Show the order page.
-3. **The race** (1 min): `cd api && npm run demo:race`. "Naive: 10 orders for 1 item.
+3. **The race** (1 min): `cd backend && npm run demo:race`. "Naive: 10 orders for 1 item.
    Mine: 1 order, 9 refused." Explain the lost update in two sentences.
-4. **The code** (1 min): open `api/src/modules/orders/placeOrder.ts`. Walk through the five
+4. **The code** (1 min): open `backend/src/services/checkout.service.ts`. Walk through the five
    numbered steps: key, slot, stock, order, saved response. All in one transaction.
 5. **Admin + numbers** (1 min): mark the order packed, show sales. Then the performance table
    in the README: cache 14 → 7.7 ms; flash sale 16 → 46 ms and why.
@@ -190,7 +190,7 @@ the tests on every push; a clean-up job for old idempotency keys.
 
 ## Questions to ask yourself while reading the code
 
-- `api/src/modules/orders/placeOrder.ts`: what happens if step 3 fails for the second item?
-- `api/src/modules/orders/queries.ts`: why can't stock be returned twice by two cancels?
-- `api/src/cache.ts`: why `enableOfflineQueue: false`?
-- `web/src/pages/CheckoutPage.tsx`: when exactly is a new idempotency key created?
+- `backend/src/services/checkout.service.ts`: what happens if step 3 fails for the second item?
+- `backend/src/services/order.service.ts`: why can't stock be returned twice by two cancels?
+- `backend/src/cache/redisCache.ts`: why `enableOfflineQueue: false`?
+- `frontend/src/pages/CheckoutPage.tsx`: when exactly is a new idempotency key created?

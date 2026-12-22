@@ -21,7 +21,7 @@ echo
 SLOT="$(sql "SELECT id FROM delivery_slots WHERE store_id = 1 AND starts_at > now() AND booked < capacity ORDER BY starts_at LIMIT 1")"
 if [ -z "$SLOT" ]; then
   echo "No free delivery slots left. Create new ones, then run this again:"
-  echo "  docker compose exec -T db psql -U quickkart -d quickkart < db/queries/add-slots.sql"
+  echo "  docker compose exec -T db psql -U quickkart -d quickkart < backend/database/queries/add-slots.sql"
   exit 1
 fi
 PRODUCT="$(sql "SELECT product_id FROM store_inventory WHERE store_id = 1 AND stock > 0 ORDER BY product_id LIMIT 1")"

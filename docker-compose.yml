@@ -18,7 +18,7 @@ services:
       - "5432:5432"          # host:container, so npm run dev and psql tools still work
     volumes:
       - pgdata:/var/lib/postgresql                # data survives container restarts
-      - ./db/init:/docker-entrypoint-initdb.d:ro  # schema, applied to a fresh volume
+      # The schema comes from backend/database/migrations, applied by the API on start-up
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -37,7 +37,7 @@ services:
 
   # ---- The Express API (stateless: you can run several copies) ---------------
   api:
-    build: ./api
+    build: ./backend
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET}
@@ -66,7 +66,7 @@ services:
 
   # ---- nginx: serves the React app and forwards /api to the API --------------
   web:
-    build: ./web
+    build: ./frontend
     ports:
       - "8080:80"
     depends_on:
@@ -85,15 +85,13 @@ services:
       - "5433:5432"
     tmpfs:
       - /var/lib/postgresql
-    volumes:
-      - ./db/init:/docker-entrypoint-initdb.d:ro
     profiles: ["test"]
 
   # ---- k6 load tester, run on demand: bash scripts/load-test.sh catalog ------
   k6:
     image: grafana/k6
     volumes:
-      - ./load:/scripts:ro
+      - ./load-tests:/scripts:ro
     environment:
       BASE_URL: http://web               # through nginx, like a real user
     profiles: ["load"]

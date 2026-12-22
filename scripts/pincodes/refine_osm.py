@@ -27,7 +27,7 @@ def km(a, b):
     return 2 * 6371 * math.asin(math.sqrt(h))
 
 stores = json.loads((HERE / 'stores.json').read_text())
-sql = (ROOT / 'api/migrations/0006_india_pincodes.sql').read_text()
+sql = (ROOT / 'backend/migrations/0006_india_pincodes.sql').read_text()
 rows = re.findall(r"\('(\d{6})','((?:[^']|'')*)','((?:[^']|'')*)','((?:[^']|'')*)',([\d.]+),([\d.]+)(?:,(?:true|false))?\)", sql)
 points = {r[0]: dict(city=r[2], state=r[3], lat=float(r[4]), lng=float(r[5])) for r in rows}
 store_districts = {(points[s['pincode']]['state'], points[s['pincode']]['city']) for s in stores if s['pincode'] in points}
