@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds api/migrations/0006_india_pincodes.sql: the centre point of every Indian pincode.
+"""Builds backend/migrations/0006_india_pincodes.sql: the centre point of every Indian pincode.
 
 Source: IndiaPIN (MIT licence, github.com/harshvardhaniimi/IndiaPIN), which packages
 India Post's All India Pincode Directory (data.gov.in, Government Open Data License).
@@ -21,7 +21,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'api/migrations/0006_india_pincodes.sql'
+OUT = ROOT / 'backend/migrations/0006_india_pincodes.sql'
 
 def km(a, b):
     (la1, lo1), (la2, lo2) = a, b

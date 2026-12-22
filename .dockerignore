@@ -6,7 +6,7 @@
 .git
 .github
 docs
-load
+load-tests
 scripts
 **/coverage
 **/tsconfig.tsbuildinfo
