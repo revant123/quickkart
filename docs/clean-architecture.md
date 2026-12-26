@@ -159,7 +159,7 @@ adminRoutes.patch(
 |---|---|
 | **One place for each kind of change** | A new validation rule goes in `validators/`; a query that's slow goes in `repositories/`; a rule change goes in `services/`. |
 | **Business logic is reusable** | `orderService.cancelOrder` is used by the customer's cancel button, the admin's status change AND the payment-expiry job. |
-| **Easy to test** | Services take plain values, not `req`/`res`. 183 tests run against the real app and database. |
+| **Easy to test** | Services take plain values, not `req`/`res`. 213 tests run against the real app and database. |
 | **Security is visible** | Who can call what is readable in the route files: `authenticate`, `authorize('rider')`, `validate(...)`. |
 | **Transactions stay correct** | Repositories accept `db` (the pool or a transaction client), so the service decides which queries commit together. |
 | **Outside services are swappable** | `integrations/paymentGateway.ts` has one interface with two implementations (Razorpay and a built-in test gateway); the services don't know which one runs. |

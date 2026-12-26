@@ -52,7 +52,7 @@ export function buildApp(options: AppOptions = {}) {
   // Rate limits: everything, and tighter on the password-guessing endpoints
   app.use('/api', limiter.api);
   app.use(
-    ['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password',
+    ['/api/auth/login', '/api/auth/demo-login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password',
       '/api/auth/verify-email', '/api/auth/resend-verification'],
     limiter.auth,
   );

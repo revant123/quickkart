@@ -28,6 +28,9 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
 - **Payments**: pay online with Razorpay (test mode) or cash on delivery. Unpaid orders
   release their stock after 15 minutes; money for a cancelled order is refunded automatically.
 - **Accounts**: email verification, password reset by email, "log out of all devices".
+- **Instant login (demo mode)**: the login page has one-tap buttons for a customer, a store admin and a
+  rider. Every store has its own random people (5 customers, 2 admins, 3 riders). Demo admins manage
+  only their own store. `DEMO_LOGIN=false` turns it all off.
 - **Notifications**: emails and SMS for every step (placed, on its way with the rider's name,
   delivered, cancelled, refunded), sent through a transactional outbox with retries.
 - **Riders**: a phone-friendly Deliveries page; riders pick up packed orders (one rider per
@@ -314,7 +317,8 @@ cp .env.example .env
 docker compose up -d --build
 docker compose exec -T db psql -U quickkart -d quickkart < backend/database/seeds/seed.sql   # sample data, once
 ```
-Open **http://localhost:8080**. Register, then run `docker compose logs api | grep -A3 "Confirm your email"`
+Open **http://localhost:8080**, choose **Log in** and pick Customer, Admin or Rider under *Instant login*.
+To use an account of your own instead: register, then run `docker compose logs api | grep -A3 "Confirm your email"`
 and open the link printed there. To use the admin area, run
 `bash scripts/make-admin.sh you@example.com` and refresh the page. Riders are added from
 Admin → Riders.
@@ -357,7 +361,7 @@ the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md
 
 ```bash
 docker compose --profile test up -d db-test   # throwaway test database
-cd backend && npm test                            # 178 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
+cd backend && npm test                            # 213 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
 cd frontend && npm test                            # cart logic, server cart state, checkout rules
 ```
 Concurrency tests fire 10 simultaneous requests and check the database afterwards.
@@ -371,6 +375,8 @@ Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:638
 | GET | /api/health | – | 200 | 500 |
 | POST | /api/auth/register | – | 201 | 400, 409 |
 | POST | /api/auth/login | – | 200 | 400, 401 |
+| GET | /api/auth/demo | – | 200 `{enabled}` | |
+| POST | /api/auth/demo-login `{role, storeId?}` | – | 200 | 400, 404 (demo mode off), 429 |
 | POST | /api/auth/logout | user | 204 | 401 |
 | GET | /api/auth/me | user | 200 | 401 |
 | GET | /api/stores | – | 200 | |
@@ -414,6 +420,9 @@ Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:638
 | GET, POST, DELETE | /api/admin/riders | admin | 200, 204 | 403, 404, 409 |
 | GET, POST, PATCH | /api/admin/stores, /api/admin/stores/:id | admin | 200, 201 | 403, 404, 409 |
 
+Admins with a `store_id` manage only that store: 403 or 404 for any other, and 403 for opening stores and
+changing shared photos. Admins without one (`ADMIN_EMAILS`, `make-admin.sh`) manage every store.
+
 401 = not logged in; 403 = logged in but not allowed; 404 for someone else's order (doesn't
 reveal that it exists); 409 = valid request that conflicts with current state; 429 = rate limited.
 </details>
@@ -447,7 +456,7 @@ backend/                         Express 5 + TypeScript API (clean, layered arch
     migrations/                  the schema, as numbered SQL files
     seeds/                       50,000 realistic sample products
     queries/                     SQL scripts for practice and EXPLAIN
-  test/                          Vitest + Supertest (183 tests), including concurrency tests
+  test/                          Vitest + Supertest (213 tests), including concurrency tests
 frontend/                        React + TypeScript app
   src/
     pages/                       shop, checkout, orders, account, rider, admin dashboard

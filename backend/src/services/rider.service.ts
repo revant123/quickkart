@@ -143,7 +143,7 @@ export async function deliver(rider: SessionUser, orderId: number) {
 
 // ---- Admin: managing riders -----------------------------------------------------
 
-export const listRiders = () => riderRepository.listWithStats();
+export const listRiders = (storeId: number | null) => riderRepository.listWithStats(storeId);
 
 /** Makes an existing customer a rider. Takes effect on their next request (role is checked every time). */
 export async function addRider(email: string, storeId: number) {
@@ -157,8 +157,12 @@ export async function addRider(email: string, storeId: number) {
   return rider;
 }
 
-/** Back to customer. 409 while they're carrying an order. */
-export async function removeRider(id: number) {
+/** Back to customer. 409 while they're carrying an order. 404 for another store's rider (store admins). */
+export async function removeRider(id: number, ownStore: number | null = null) {
+  if (ownStore !== null) {
+    const rider = await userRepository.findSessionUser(String(id));
+    if (rider?.store_id == null || Number(rider.store_id) !== ownStore) throw new HttpError(404, 'rider_not_found');
+  }
   if (await riderRepository.demote(id)) return;
   if ((await userRepository.findRole(id)) !== 'rider') throw new HttpError(404, 'rider_not_found');
   throw new HttpError(409, 'rider_has_deliveries');
