@@ -1268,6 +1268,12 @@ th.num {
   border-radius: var(--r-panel);
   padding: 28px 24px;
 }
+.demo-login {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
