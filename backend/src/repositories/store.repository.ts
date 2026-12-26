@@ -21,6 +21,12 @@ export async function exists(storeId: number) {
   return rowCount !== 0;
 }
 
+/** Where demo logins land when no store was chosen: the first in the shop's list. */
+export async function firstActiveId(): Promise<number | undefined> {
+  const { rows } = await pool.query('SELECT id FROM stores WHERE is_active ORDER BY name LIMIT 1');
+  return rows[0] && Number(rows[0].id);
+}
+
 export async function listAllIds(): Promise<number[]> {
   const { rows } = await pool.query('SELECT id FROM stores');
   return rows.map((r) => Number(r.id));

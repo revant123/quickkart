@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Email, Password } from './common.validator.js';
+import { Email, Id, Password } from './common.validator.js';
 
 export const RegisterBody = z.object({
   email: Email,
@@ -9,6 +9,12 @@ export const RegisterBody = z.object({
 export type RegisterInput = z.infer<typeof RegisterBody>;
 
 export const LoginBody = z.object({ email: Email, password: Password });
+
+export const DemoLoginBody = z.object({
+  role: z.enum(['customer', 'admin', 'rider']),
+  storeId: Id.optional(),
+  userId: Id.optional(), // the demo person this browser had last time
+});
 
 export const EmailBody = z.object({ email: Email });
 

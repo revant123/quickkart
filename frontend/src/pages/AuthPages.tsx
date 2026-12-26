@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, errorMessage } from '../services/apiClient';
 import { useLogin, useRegister } from '../features/auth/useAuth';
+import { DemoLogin } from '../features/auth/DemoLogin';
 
 // CONTROLLED forms: React state holds each input's value, so validating, disabling
 // the button while sending, and showing server errors are all straightforward.
@@ -79,6 +80,7 @@ export function LoginPage() {
             {login.isPending ? 'Logging in…' : 'Log in'}
           </button>
         </form>
+        <DemoLogin returnTo={returnTo} />
         <p className="muted small" style={{ marginTop: 16 }}>
           New to QuickKart?{' '}
           <Link to="/register" state={{ from: returnTo }}>

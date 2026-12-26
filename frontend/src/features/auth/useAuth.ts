@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../services/apiClient';
-import type { User } from '../../types/api';
+import type { Role, User } from '../../types/api';
+import { readStorage, writeStorage } from '../../utils/storage';
 
 /**
  * Who is logged in? This is SERVER state (the session lives in an httpOnly cookie
@@ -33,6 +34,42 @@ export function useLogin() {
   });
 }
 
+/** Does this server offer instant login (demo mode)? */
+export function useDemoEnabled() {
+  const q = useQuery({
+    queryKey: ['demo'],
+    queryFn: () => api<{ enabled: boolean }>('/auth/demo'),
+    staleTime: Infinity,
+  });
+  return q.data?.enabled ?? false;
+}
+
+const DEMO_KEY = 'qk.demo'; // which demo person this browser was, per role and store
+
+/**
+ * One-tap login as a sample customer, admin or rider. Asks for the same person as last
+ * time, so after a turn as the admin you come back as the customer who placed the order.
+ */
+export function useDemoLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ role, storeId }: { role: Role; storeId: number | null }) => {
+      const before = readStorage<Record<string, string>>(DEMO_KEY, {});
+      return api<User>('/auth/demo-login', {
+        method: 'POST',
+        body: JSON.stringify({ role, storeId: storeId ?? undefined, userId: before[`${role}:${storeId}`] }),
+      });
+    },
+    onSuccess: (user) => {
+      const people = readStorage<Record<string, string>>(DEMO_KEY, {});
+      writeStorage(DEMO_KEY, { ...people, [`${user.role}:${user.store_id}`]: user.id });
+      // Nothing the previous person saw may show up for this one
+      for (const key of ['orders', 'admin', 'rider', 'addresses']) qc.removeQueries({ queryKey: [key] });
+      qc.setQueryData(['me'], user);
+    },
+  });
+}
+
 export function useRegister() {
   const qc = useQueryClient();
   return useMutation({
@@ -49,6 +86,8 @@ export function useLogout() {
     onSettled: () => {
       qc.removeQueries({ queryKey: ['orders'] });
       qc.removeQueries({ queryKey: ['admin'] });
+      qc.removeQueries({ queryKey: ['rider'] });
+      qc.removeQueries({ queryKey: ['addresses'] });
       qc.setQueryData(['me'], null);
     },
   });
