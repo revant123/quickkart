@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../services/apiClient';
+import type { Slot } from '../../types/api';
 import { useCart } from './CartContext';
 import { canCheckout, cartCount, cartTotal } from './cartReducer';
 import { CartLineStatus } from './CartLineStatus';
 import { useStore } from '../store/StoreContext';
 import { useLive } from '../live/LiveProvider';
 import { QtyStepper } from '../../components/QtyStepper';
-import { formatPaise } from '../../utils/format';
+import { formatDay, formatPaise, formatTime, productNoun } from '../../utils/format';
 
 export function CartDrawer() {
   const { cart, dispatch, isOpen, close, saved, syncing, syncError, notice, dismissNotice, acknowledgePrices } = useCart();
@@ -14,6 +17,13 @@ export function CartDrawer() {
   const live = useLive();
   const navigate = useNavigate();
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Same query (and cache) as the delivery ticket: when this cart would arrive
+  const slots = useQuery({
+    queryKey: ['slots', cart.storeId],
+    queryFn: () => api<Slot[]>(`/stores/${cart.storeId}/slots`),
+    enabled: isOpen && cart.storeId !== null,
+  });
+  const nextSlot = slots.data?.[0];
 
   // Escape closes the drawer; focus moves into it when it opens
   useEffect(() => {
@@ -45,6 +55,18 @@ export function CartDrawer() {
           </button>
         </div>
 
+        {count > 0 && nextSlot && (
+          <div className="drawer-eta">
+            <span className="drawer-eta-dot" aria-hidden="true" />
+            <span>
+              Arrives from <strong>{formatTime(nextSlot.starts_at)} {formatDay(nextSlot.starts_at)}</strong>
+            </span>
+            <span className="drawer-eta-left">
+              {nextSlot.free} {nextSlot.free === 1 ? 'place' : 'places'} left
+            </span>
+          </div>
+        )}
+
         <div className="drawer-body">
           {notice && (
             <div className="notice" role="status">
@@ -66,8 +88,11 @@ export function CartDrawer() {
               </button>
             </div>
           ) : (
-            cart.items.map((item) => (
-              <div className="cart-line" key={item.productId}>
+            cart.items.map((item, i) => (
+              <div className="cart-line" key={item.productId} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+                <span className={`cart-thumb sw-${item.category}`} aria-hidden="true">
+                  {productNoun(item.name).slice(0, 2)}
+                </span>
                 <div>
                   <div className="name">{item.name}</div>
                   <div className="meta">
@@ -120,7 +145,9 @@ export function CartDrawer() {
         {count > 0 && (
           <div className="drawer-foot">
             <div className="total-row">
-              <span>Total</span>
+              <span>
+                Total <span className="muted small">· {count} {count === 1 ? 'item' : 'items'}</span>
+              </span>
               <span>{formatPaise(cartTotal(cart))}</span>
             </div>
             <button
@@ -130,7 +157,8 @@ export function CartDrawer() {
                 navigate('/checkout');
               }}
             >
-              {saved && !canCheckout(cart) ? 'Review items at checkout' : 'Go to checkout'}
+              {saved && !canCheckout(cart) ? 'Review items at checkout' : 'Choose a slot and pay'}
+              <span className="btn-arrow" aria-hidden="true">→</span>
             </button>
           </div>
         )}

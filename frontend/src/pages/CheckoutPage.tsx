@@ -231,28 +231,7 @@ export function CheckoutPage() {
                 Every slot is full right now. Staff open new slots regularly, so check back soon.
               </p>
             ) : (
-              <fieldset className="slot-list">
-                <legend className="visually-hidden">Choose a delivery slot</legend>
-                {slots.data.map((s) => (
-                  <div className="slot-option" key={s.id}>
-                    <input
-                      type="radio"
-                      name="slot"
-                      id={`slot-${s.id}`}
-                      checked={slotId === Number(s.id)}
-                      onChange={() => setSlotId(Number(s.id))}
-                    />
-                    <label htmlFor={`slot-${s.id}`}>
-                      <span className="when">
-                        {formatTime(s.starts_at)}, {formatDay(s.starts_at)}
-                      </span>
-                      <span className="left">
-                        {s.free} {s.free === 1 ? 'place' : 'places'} left
-                      </span>
-                    </label>
-                  </div>
-                ))}
-              </fieldset>
+              <SlotPicker slots={slots.data} slotId={slotId} onPick={setSlotId} />
             )}
             {slotError && <p className="error small" style={{ color: 'var(--chilli)' }}>{slotError}</p>}
           </section>
@@ -293,5 +272,53 @@ export function CheckoutPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * Slots grouped by day, as cards. The bar shows how many places are left compared
+ * with the slot that has the most free places right now (the API gives "free" only).
+ */
+function SlotPicker({ slots, slotId, onPick }: { slots: Slot[]; slotId: number | null; onPick: (id: number) => void }) {
+  const most = Math.max(1, ...slots.map((s) => s.free));
+  const days: { day: string; slots: Slot[] }[] = [];
+  for (const s of slots) {
+    const day = formatDay(s.starts_at);
+    const group = days.find((d) => d.day === day);
+    if (group) group.slots.push(s);
+    else days.push({ day, slots: [s] });
+  }
+  return (
+    <fieldset className="slot-picker">
+      <legend className="visually-hidden">Choose a delivery slot</legend>
+      {days.map((d) => (
+        <div className="slot-day" key={d.day}>
+          <p className="slot-day-name">{d.day}</p>
+          <div className="slot-list">
+            {d.slots.map((s, i) => {
+              const id = Number(s.id);
+              const fast = s.free <= 3;
+              return (
+                <div className="slot-option" key={s.id} style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
+                  <input type="radio" name="slot" id={`slot-${s.id}`} checked={slotId === id} onChange={() => onPick(id)} />
+                  <label htmlFor={`slot-${s.id}`}>
+                    <span className="slot-check" aria-hidden="true">✓</span>
+                    <span className="when">{formatTime(s.starts_at)}</span>
+                    <span className="until">to {formatTime(s.ends_at)}</span>
+                    <span className="slot-meter" aria-hidden="true">
+                      <span style={{ width: `${Math.max(8, (s.free / most) * 100)}%` }} />
+                    </span>
+                    <span className={`left${fast ? ' fast' : ''}`}>
+                      {fast ? 'Filling fast · ' : ''}
+                      {s.free} {s.free === 1 ? 'place' : 'places'} left
+                    </span>
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </fieldset>
   );
 }
