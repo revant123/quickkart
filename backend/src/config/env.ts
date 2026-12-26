@@ -51,6 +51,9 @@ const Env = z.object({
   SEED_FILE: z.string().default(new URL('../../database/seeds/seed.sql', import.meta.url).pathname),
   // Keep 30-minute delivery slots open for the next 2 days, so a demo never runs out
   AUTO_SLOTS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // Demo mode: "log in as a customer / admin / rider" buttons, and random demo people for
+  // every store. Off by default: only turn it on for a public demo or on your own machine.
+  DEMO_LOGIN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // How many proxies sit in front of the API (nginx = 1), or "true" to trust the whole
   // X-Forwarded-For chain (needed where the hop count isn't fixed, e.g. Render).
   TRUST_PROXY: z.string().default('1').transform((v) => (v === 'true' ? true : Number(v))),

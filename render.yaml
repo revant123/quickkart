@@ -37,6 +37,10 @@ services:
         value: "true"              # first start loads the sample shop
       - key: DB_POOL_MAX
         value: "5"                 # small free database
+      # Instant login buttons (customer / admin / rider) and demo people for every store.
+      # "false" hides the buttons and ends every open demo session.
+      - key: DEMO_LOGIN
+        value: "true"
       # A public demo: visitors can order without confirming an email address, and
       # every email/SMS goes to YOUR inbox (Resend only delivers to you without a domain).
       - key: REQUIRE_VERIFIED_EMAIL

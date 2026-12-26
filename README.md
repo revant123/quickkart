@@ -28,6 +28,8 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
 - **Payments**: pay online with Razorpay (test mode) or cash on delivery. Unpaid orders
   release their stock after 15 minutes; money for a cancelled order is refunded automatically.
 - **Accounts**: email verification, password reset by email, "log out of all devices".
+- **Instant login (demo mode)**: buttons on the login page for a sample customer, admin or rider. Every store
+  has its own random people (5 customers, 2 admins, 3 riders). `DEMO_LOGIN=false` turns it off.
 - **Notifications**: emails and SMS for every step (placed, on its way with the rider's name,
   delivered, cancelled, refunded), sent through a transactional outbox with retries.
 - **Riders**: a phone-friendly Deliveries page; riders pick up packed orders (one rider per
@@ -314,7 +316,8 @@ cp .env.example .env
 docker compose up -d --build
 docker compose exec -T db psql -U quickkart -d quickkart < backend/database/seeds/seed.sql   # sample data, once
 ```
-Open **http://localhost:8080**. Register, then run `docker compose logs api | grep -A3 "Confirm your email"`
+Open **http://localhost:8080**, choose **Log in**, then **Customer login**, **Admin login** or **Rider login**.
+To use an account of your own instead: register, then run `docker compose logs api | grep -A3 "Confirm your email"`
 and open the link printed there. To use the admin area, run
 `bash scripts/make-admin.sh you@example.com` and refresh the page. Riders are added from
 Admin → Riders.
@@ -357,7 +360,7 @@ the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md
 
 ```bash
 docker compose --profile test up -d db-test   # throwaway test database
-cd backend && npm test                            # 178 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
+cd backend && npm test                            # 207 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
 cd frontend && npm test                            # cart logic, server cart state, checkout rules
 ```
 Concurrency tests fire 10 simultaneous requests and check the database afterwards.
@@ -371,6 +374,8 @@ Redis tests run when a Redis is available: `TEST_REDIS_URL=redis://localhost:638
 | GET | /api/health | – | 200 | 500 |
 | POST | /api/auth/register | – | 201 | 400, 409 |
 | POST | /api/auth/login | – | 200 | 400, 401 |
+| GET | /api/auth/demo | – | 200 `{enabled}` | |
+| POST | /api/auth/demo-login `{role, storeId?}` | – | 200 | 400, 404 (demo mode off), 429 |
 | POST | /api/auth/logout | user | 204 | 401 |
 | GET | /api/auth/me | user | 200 | 401 |
 | GET | /api/stores | – | 200 | |
@@ -447,7 +452,7 @@ backend/                         Express 5 + TypeScript API (clean, layered arch
     migrations/                  the schema, as numbered SQL files
     seeds/                       50,000 realistic sample products
     queries/                     SQL scripts for practice and EXPLAIN
-  test/                          Vitest + Supertest (183 tests), including concurrency tests
+  test/                          Vitest + Supertest (207 tests), including concurrency tests
 frontend/                        React + TypeScript app
   src/
     pages/                       shop, checkout, orders, account, rider, admin dashboard

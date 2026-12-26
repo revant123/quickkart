@@ -2,7 +2,7 @@ import { Router } from 'express';
 import * as authController from '../controllers/auth.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { validate } from '../middleware/validate.js';
-import { EmailBody, LoginBody, RegisterBody, ResetPasswordBody, TokenBody } from '../validators/auth.validator.js';
+import { DemoLoginBody, EmailBody, LoginBody, RegisterBody, ResetPasswordBody, TokenBody } from '../validators/auth.validator.js';
 
 // ROUTES = the API map. Each line: method + path -> middleware chain -> controller.
 //   authenticate : must be logged in (401)
@@ -14,6 +14,9 @@ export const authRoutes = Router();
 
 authRoutes.post('/register', validate({ body: RegisterBody }), authController.register);
 authRoutes.post('/login', validate({ body: LoginBody }), authController.login);
+// Demo mode (DEMO_LOGIN=true): one-tap login as a sample customer, admin or rider
+authRoutes.get('/demo', authController.demoInfo);
+authRoutes.post('/demo-login', validate({ body: DemoLoginBody }), authController.demoLogin);
 authRoutes.post('/logout', authenticate, authController.logout);
 authRoutes.post('/logout-all', authenticate, authController.logoutAll);
 authRoutes.get('/me', authenticate, authController.me);

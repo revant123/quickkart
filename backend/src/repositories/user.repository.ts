@@ -19,11 +19,14 @@ export type PublicUser = {
 /** What the authenticate middleware needs on every request (one primary-key lookup). */
 export async function findSessionUser(id: string) {
   const { rows } = await pool.query(
-    'SELECT id, role, token_version, store_id, email_verified_at FROM users WHERE id = $1',
+    'SELECT id, role, token_version, store_id, email_verified_at, is_demo FROM users WHERE id = $1',
     [id],
   );
   return rows[0] as
-    | { id: string; role: Role; token_version: number; store_id: string | null; email_verified_at: Date | null }
+    | {
+        id: string; role: Role; token_version: number; store_id: string | null;
+        email_verified_at: Date | null; is_demo: boolean;
+      }
     | undefined;
 }
 
