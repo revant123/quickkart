@@ -170,10 +170,10 @@ export async function deliverByRider(db: Queryable, orderId: number, riderId: nu
     `UPDATE orders SET status = 'DELIVERED', delivered_at = now(),
             payment_status = CASE WHEN payment_method = 'cod' THEN 'paid' ELSE payment_status END
       WHERE id = $1 AND rider_id = $2 AND status = 'OUT_FOR_DELIVERY'
-      RETURNING id, store_id, user_id`,
+      RETURNING id, store_id, user_id, trip_id`,
     [orderId, riderId],
   );
-  return rows[0] as { id: string; store_id: string; user_id: string } | undefined;
+  return rows[0] as { id: string; store_id: string; user_id: string; trip_id: string | null } | undefined;
 }
 
 // ---- Payments ---------------------------------------------------------------
@@ -251,7 +251,7 @@ export async function adminList(f: { storeId?: number; status?: string }) {
 
 const RIDER_ORDER = `
   SELECT o.id, o.status, o.total_paise, o.address, o.phone, o.delivery_lat, o.delivery_lng,
-         o.payment_method, o.payment_status, o.picked_up_at, o.created_at,
+         o.payment_method, o.payment_status, o.picked_up_at, o.created_at, o.trip_id, o.stop_seq,
          ds.starts_at AS slot_start, ds.ends_at AS slot_end, u.name AS customer_name,
          (SELECT coalesce(sum(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS item_count
     FROM orders o
@@ -268,10 +268,11 @@ export async function listReadyForPickup(storeId: number | null) {
   return rows;
 }
 
-/** Orders on this rider's bike right now. */
+/** Orders on this rider's bike right now, in drop-off order. */
 export async function listOutWithRider(riderId: number) {
   const { rows } = await pool.query(
-    `${RIDER_ORDER} WHERE o.rider_id = $1 AND o.status = 'OUT_FOR_DELIVERY' ORDER BY o.picked_up_at`,
+    `${RIDER_ORDER} WHERE o.rider_id = $1 AND o.status = 'OUT_FOR_DELIVERY'
+      ORDER BY o.stop_seq NULLS LAST, o.picked_up_at, o.id`,
     [riderId],
   );
   return rows;
