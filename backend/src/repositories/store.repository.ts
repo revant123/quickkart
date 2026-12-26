@@ -32,17 +32,15 @@ export async function listAllIds(): Promise<number[]> {
   return rows.map((r) => Number(r.id));
 }
 
-/** Every store (or just one), open or closed, with how many products it stocks. */
-export async function listWithProductCounts(storeId: number | null = null) {
+/** Every store, open or closed, with how many products it stocks. */
+export async function listWithProductCounts() {
   const { rows } = await pool.query(
     `SELECT s.id, s.name, s.city, s.pincode, s.address, s.lat, s.lng, s.radius_km, s.is_active,
             coalesce(inv.products, 0)::int AS products
        FROM stores s
        LEFT JOIN (SELECT store_id, count(*) AS products FROM store_inventory GROUP BY store_id) inv
               ON inv.store_id = s.id
-      WHERE $1::bigint IS NULL OR s.id = $1
       ORDER BY s.city, s.name`,
-    [storeId],
   );
   return rows;
 }

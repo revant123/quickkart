@@ -2,8 +2,8 @@ import { pool } from '../database/pool.js';
 
 // Riders are users with role 'rider' and a store_id (each works for ONE store).
 
-/** Every rider (or one store's) with their store, deliveries on the way and delivered today. */
-export async function listWithStats(storeId: number | null = null) {
+/** Every rider with their store, deliveries on the way and delivered today. */
+export async function listWithStats() {
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.email, u.store_id, s.name AS store_name,
             count(o.id) FILTER (WHERE o.status = 'OUT_FOR_DELIVERY')::int AS on_the_way,
@@ -11,10 +11,9 @@ export async function listWithStats(storeId: number | null = null) {
        FROM users u
        JOIN stores s ON s.id = u.store_id
        LEFT JOIN orders o ON o.rider_id = u.id
-      WHERE u.role = 'rider' AND ($1::bigint IS NULL OR u.store_id = $1)
+      WHERE u.role = 'rider'
       GROUP BY u.id, s.name
       ORDER BY s.name, u.name`,
-    [storeId],
   );
   return rows;
 }

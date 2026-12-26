@@ -11,12 +11,11 @@ import type { Role } from '../types/auth.js';
 import { withRules } from './auth.service.js';
 
 // ---------------------------------------------------------------------------
-// Demo mode (DEMO_LOGIN=true): one-tap login as a customer, a store admin or a rider,
+// Demo mode (DEMO_LOGIN=true): one-tap login as a customer, an admin or a rider,
 // so a visitor can try the whole order flow without registering three accounts.
 //
 // Every store gets its own random people. What keeps this safe on a public site:
 //  - instant login only opens accounts marked is_demo, never a real person's
-//  - demo admins belong to ONE store (users.store_id) and can only manage that one
 //  - the accounts have no usable password: the hash is of a random secret nobody saw,
 //    so there is no shared password in this (public) repository to leak
 //  - DEMO_LOGIN=false also ends their open sessions (middleware/authenticate.ts)

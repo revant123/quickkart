@@ -5,7 +5,6 @@ import { api, errorMessage, uploadFile } from '../../services/apiClient';
 import type {
   AdminOrder, AdminStore, InventoryPage, InventoryRow, OrderStatus, Rider, SalesRow, SlotUse, TopProduct,
 } from '../../types/api';
-import { useMe } from '../../features/auth/useAuth';
 import { useStore } from '../../features/store/StoreContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { formatDateTime, formatPaise, formatSlot, formatTime, formatDay, paymentLabel } from '../../utils/format';
@@ -16,17 +15,8 @@ import { useEventSource } from '../../features/live/LiveProvider';
 // Every request here goes to /api/admin/*, which the SERVER protects with
 // requireAuth + requireRole('admin'). Hiding these pages from customers is just UX.
 
-/** A store admin's one store, or null for head office (every store). */
-function useOwnStore(): number | null {
-  const { data } = useMe();
-  return data?.store_id ? Number(data.store_id) : null;
-}
-
 export function AdminLayout() {
   const qc = useQueryClient();
-  const own = useOwnStore();
-  const { stores } = useStore();
-  const ownName = stores.find((s) => Number(s.id) === own)?.name ?? 'your store';
   const [live, setLive] = useState(false);
   // One live stream for the whole admin area: new orders, status changes, stock edits
   useEventSource(
@@ -46,7 +36,7 @@ export function AdminLayout() {
       <div className="admin-head">
         <div>
           <h1 style={{ marginBottom: 4 }}>Store admin</h1>
-          <span className="muted">Orders, stock, delivery slots and sales for {own ? ownName : 'every store'}.</span>
+          <span className="muted">Orders, stock, delivery slots and sales for every store.</span>
         </div>
         {live && (
           <span className="live-pill dark" title="This page updates as orders come in">
@@ -58,9 +48,7 @@ export function AdminLayout() {
         <NavLink end to="/admin" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Orders</NavLink>
         <NavLink to="/admin/inventory" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Stock and prices</NavLink>
         <NavLink to="/admin/slots" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Delivery slots</NavLink>
-        {own === null && (
-          <NavLink to="/admin/stores" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Stores</NavLink>
-        )}
+        <NavLink to="/admin/stores" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Stores</NavLink>
         <NavLink to="/admin/riders" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Riders</NavLink>
         <NavLink to="/admin/reports" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>Sales</NavLink>
       </nav>
@@ -69,12 +57,11 @@ export function AdminLayout() {
   );
 }
 
-/** Store dropdown used across admin pages (head office only). */
+/** Store dropdown used across admin pages. */
 function StoreSelect({
   value, onChange, allowAll = false,
 }: { value: number | ''; onChange: (v: number | '') => void; allowAll?: boolean }) {
   const { stores } = useStore();
-  if (useOwnStore() !== null) return null; // a store admin has nothing to choose
   return (
     <>
       <label htmlFor="admin-store" className="visually-hidden">Store</label>
@@ -95,9 +82,8 @@ function StoreSelect({
 
 function useDefaultStore(): [number | '', (v: number | '') => void] {
   const { storeId } = useStore();
-  const own = useOwnStore();
   const [value, setValue] = useState<number | '' | null>(null);
-  return [own ?? value ?? storeId ?? '', setValue];
+  return [value ?? storeId ?? '', setValue];
 }
 
 // ===========================================================================
@@ -351,14 +337,13 @@ function InventoryRowView({ row, storeId }: { row: InventoryRow; storeId: number
     },
   });
   const custom = row.image_url?.startsWith('/api/');
-  const canEditPhoto = useOwnStore() === null; // photos are shared by every store
 
   return (
     <tr>
       <td>
         <div className="photo-cell">
           {row.image_url ? <img src={row.image_url} alt="" className="thumb" /> : <span className="thumb empty" />}
-          {canEditPhoto && <div className="photo-actions">
+          <div className="photo-actions">
             <label className="link-btn">
               {photo.isPending ? 'Uploading…' : custom ? 'Replace' : 'Upload'}
               <input
@@ -378,7 +363,7 @@ function InventoryRowView({ row, storeId }: { row: InventoryRow; storeId: number
                 Remove
               </button>
             )}
-          </div>}
+          </div>
         </div>
         {photo.isError && <div className="small" style={{ color: 'var(--chilli)' }}>{errorMessage(photo.error)}</div>}
       </td>
@@ -658,7 +643,6 @@ export function AdminReportsPage() {
 export function AdminRidersPage() {
   const qc = useQueryClient();
   const { stores } = useStore();
-  const own = useOwnStore();
   const [email, setEmail] = useState('');
   const [storeId, setStoreId] = useDefaultStore();
 
@@ -695,8 +679,7 @@ export function AdminRidersPage() {
           <label htmlFor="rider-store" className="visually-hidden">Store</label>
           <select id="rider-store" className="select" value={storeId}
             onChange={(e) => setStoreId(Number(e.target.value))}>
-            {stores.filter((s) => own === null || Number(s.id) === own)
-              .map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <button className="btn btn-dark" disabled={add.isPending || !email.trim()}>
             {add.isPending ? 'Adding…' : 'Make rider'}

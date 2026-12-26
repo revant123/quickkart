@@ -14,8 +14,7 @@ import type { NewStoreInput } from '../validators/admin.validator.js';
 // store is ready to sell, or it doesn't exist.
 // ---------------------------------------------------------------------------
 
-/** Every store, or only `storeId` (a store admin's own). */
-export const listAll = (storeId: number | null) => storeRepository.listWithProductCounts(storeId);
+export const listAll = () => storeRepository.listWithProductCounts();
 
 /** 404 pincode_unknown | 409 store_name_taken */
 export function create(input: NewStoreInput) {
