@@ -1269,6 +1269,65 @@ th.num {
   padding: 28px 24px;
 }
 
+/* ---------- instant login (demo mode) ---------- */
+
+.demo-login {
+  margin-top: 20px;
+}
+.demo-login h2 {
+  font-size: var(--step-1);
+  margin-bottom: 4px;
+}
+.demo-roles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.demo-role {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--marigold-soft);
+  border: 1px solid var(--marigold);
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+.demo-role:hover:not(:disabled) {
+  background: var(--marigold);
+}
+.demo-role:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.demo-role span {
+  font-size: var(--step--1);
+}
+.demo-note {
+  margin-top: 10px;
+}
+.demo-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 16px;
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+.demo-or::before,
+.demo-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 480px) {
+  .demo-roles {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

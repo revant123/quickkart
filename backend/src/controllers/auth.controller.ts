@@ -1,8 +1,10 @@
 import type { Request, Response } from 'express';
 import * as authService from '../services/auth.service.js';
+import * as demoService from '../services/demo.service.js';
+import { config } from '../config/env.js';
 import { clearSession, setSession } from '../utils/session.js';
 import { bodyOf } from '../middleware/validate.js';
-import { EmailBody, LoginBody, RegisterBody, ResetPasswordBody, TokenBody } from '../validators/auth.validator.js';
+import { DemoLoginBody, EmailBody, LoginBody, RegisterBody, ResetPasswordBody, TokenBody } from '../validators/auth.validator.js';
 
 // ---------------------------------------------------------------------------
 // CONTROLLER = the HTTP layer. Reads the (already validated) request, calls ONE
@@ -21,6 +23,18 @@ export async function register(req: Request, res: Response) {
 export async function login(req: Request, res: Response) {
   const { email, password } = bodyOf(req, LoginBody);
   const { user, tokenVersion } = await authService.login(email, password);
+  setSession(res, { id: user.id, token_version: tokenVersion });
+  res.json(user);
+}
+
+/** GET /api/auth/demo -> { enabled }: should the login page show the instant login buttons? */
+export function demoInfo(_req: Request, res: Response) {
+  res.json({ enabled: config.DEMO_LOGIN });
+}
+
+/** POST /api/auth/demo-login { role, storeId?, userId? } -> 200 + user | 404 when demo mode is off */
+export async function demoLogin(req: Request, res: Response) {
+  const { user, tokenVersion } = await demoService.demoLogin(bodyOf(req, DemoLoginBody));
   setSession(res, { id: user.id, token_version: tokenVersion });
   res.json(user);
 }

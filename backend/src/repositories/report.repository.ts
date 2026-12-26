@@ -3,7 +3,7 @@ import { pool } from '../database/pool.js';
 // Read-only aggregates for the admin dashboard. Cancelled orders never count.
 
 /** Revenue and order count per store per day. */
-export async function salesByStoreAndDay(from: Date, to: Date) {
+export async function salesByStoreAndDay(from: Date, to: Date, storeId: number | null) {
   const { rows } = await pool.query(
     `SELECT s.id AS store_id, s.name AS store,
             date_trunc('day', o.created_at) AS day,
@@ -12,9 +12,10 @@ export async function salesByStoreAndDay(from: Date, to: Date) {
        FROM orders o
        JOIN stores s ON s.id = o.store_id
       WHERE o.status <> 'CANCELLED' AND o.created_at >= $1 AND o.created_at < $2
+        AND ($3::bigint IS NULL OR o.store_id = $3)
       GROUP BY s.id, s.name, day
       ORDER BY day DESC, revenue_paise DESC`,
-    [from, to],
+    [from, to, storeId],
   );
   return rows;
 }

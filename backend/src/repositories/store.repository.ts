@@ -21,20 +21,28 @@ export async function exists(storeId: number) {
   return rowCount !== 0;
 }
 
+/** Where demo logins land when no store was chosen: the first in the shop's list. */
+export async function firstActiveId(): Promise<number | undefined> {
+  const { rows } = await pool.query('SELECT id FROM stores WHERE is_active ORDER BY name LIMIT 1');
+  return rows[0] && Number(rows[0].id);
+}
+
 export async function listAllIds(): Promise<number[]> {
   const { rows } = await pool.query('SELECT id FROM stores');
   return rows.map((r) => Number(r.id));
 }
 
-/** Every store, open or closed, with how many products it stocks. */
-export async function listWithProductCounts() {
+/** Every store (or just one), open or closed, with how many products it stocks. */
+export async function listWithProductCounts(storeId: number | null = null) {
   const { rows } = await pool.query(
     `SELECT s.id, s.name, s.city, s.pincode, s.address, s.lat, s.lng, s.radius_km, s.is_active,
             coalesce(inv.products, 0)::int AS products
        FROM stores s
        LEFT JOIN (SELECT store_id, count(*) AS products FROM store_inventory GROUP BY store_id) inv
               ON inv.store_id = s.id
+      WHERE $1::bigint IS NULL OR s.id = $1
       ORDER BY s.city, s.name`,
+    [storeId],
   );
   return rows;
 }

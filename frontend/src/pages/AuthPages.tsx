@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, errorMessage } from '../services/apiClient';
 import { useLogin, useRegister } from '../features/auth/useAuth';
+import { DemoLogin } from '../features/auth/DemoLogin';
 
 // CONTROLLED forms: React state holds each input's value, so validating, disabling
 // the button while sending, and showing server errors are all straightforward.
@@ -37,6 +38,8 @@ export function LoginPage() {
       <div className="auth-card">
         <h1>Log in</h1>
         <p className="muted">Log in to check out and see your orders.</p>
+
+        <DemoLogin returnTo={returnTo} />
 
         {login.isError && (
           <div className="notice error" role="alert">

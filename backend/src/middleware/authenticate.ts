@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { config } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { SESSION_COOKIE, verifySessionToken } from '../utils/session.js';
 import * as userRepository from '../repositories/user.repository.js';
@@ -22,6 +23,8 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
 
   const user = await userRepository.findSessionUser(payload.sub);
   if (!user || (payload.ver ?? 0) !== user.token_version) throw new HttpError(401, 'invalid_session');
+  // Demo mode was switched off: the demo accounts stop working at once, open sessions included
+  if (user.is_demo && !config.DEMO_LOGIN) throw new HttpError(401, 'invalid_session');
 
   req.user = {
     id: Number(user.id),

@@ -4,6 +4,7 @@ import { bumpCatalogVersion } from '../cache/redisCache.js';
 import * as idempotencyRepository from '../repositories/idempotency.repository.js';
 import * as slotRepository from '../repositories/slot.repository.js';
 import * as storeRepository from '../repositories/store.repository.js';
+import { createMissingAccounts } from '../services/demo.service.js';
 import type { Job } from './jobRunner.js';
 
 /**
@@ -56,5 +57,17 @@ export const stockNewStores: Job = {
       console.log(`[job stock-new-stores] ${s.name}: ${n} products`);
     }
     return stores.length ? `stocked ${stores.length} new stores` : undefined;
+  },
+};
+
+/** Demo mode: gives every store (new ones too) its random customers, admins and riders. */
+export const createDemoAccounts: Job = {
+  name: 'create-demo-accounts',
+  everyMs: 60 * 1000,
+  lockId: 7_320_007,
+  async run() {
+    if (!config.DEMO_LOGIN) return;
+    const n = await createMissingAccounts();
+    return n ? `added ${n} demo accounts` : undefined;
   },
 };

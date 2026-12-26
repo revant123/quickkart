@@ -89,6 +89,13 @@ export function adminList(filter: { storeId?: number; status?: string }) {
   return orderRepository.adminList(filter);
 }
 
+/** One order for an admin. `ownStore` set (a store admin): 404 for another store's order. */
+export async function adminGet(orderId: number, ownStore: number | null) {
+  const order = await getOrder(orderId);
+  if (ownStore !== null && Number(order.store_id) !== ownStore) throw new HttpError(404, 'order_not_found');
+  return order;
+}
+
 /**
  * Order status is a state machine. Each target status lists the ONLY states it may
  * come from. Enforced inside the UPDATE itself (same pattern as stock):
@@ -100,8 +107,16 @@ const ALLOWED_FROM: Record<string, string[]> = {
   DELIVERED: ['OUT_FOR_DELIVERY'],
 };
 
-/** 404 unknown order | 409 illegal_transition */
-export async function changeStatus(orderId: number, next: 'PACKED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED') {
+/** 404 unknown order (or, for a store admin, another store's) | 409 illegal_transition */
+export async function changeStatus(
+  orderId: number,
+  next: 'PACKED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED',
+  ownStore: number | null = null,
+) {
+  // An order never changes store, so checking before the transaction can't go stale
+  if (ownStore !== null && !(await orderRepository.findStatus(pool, orderId, { storeId: ownStore }))) {
+    throw new HttpError(404, 'order_not_found');
+  }
   // Cancelling also returns stock and the slot place, so it has its own transaction
   if (next === 'CANCELLED') return cancelOrder(orderId, { reason: 'store' });
 
