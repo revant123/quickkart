@@ -6,7 +6,7 @@ import { pool } from '../src/database/pool.js';
 import { createDemoAccounts } from '../src/jobs/index.js';
 import { createMissingAccounts, PER_STORE } from '../src/services/demo.service.js';
 import {
-  locateStores, placeTestOrder, registerAdmin, registerAndGetCookie, resetDb, seedShop, sessionCookie,
+  locateStores, registerAdmin, registerAndGetCookie, resetDb, seedShop, sessionCookie,
 } from './helpers.js';
 
 const app = buildApp();
@@ -123,7 +123,7 @@ describe('instant login', () => {
 });
 
 describe('a whole order with the three demo logins', () => {
-  it('customer orders, the store admin packs, the store rider delivers', async () => {
+  it('customer orders, the admin packs, the rider delivers', async () => {
     const customer = await demo('customer');
     const addressId = Number((await request(app).get('/api/me/addresses').set('Cookie', customer.cookie)).body[0].id);
     const order = await request(app).post('/api/orders').set('Cookie', customer.cookie).set('Idempotency-Key', 'demo-1')
@@ -141,73 +141,5 @@ describe('a whole order with the three demo logins', () => {
 
     const seen = await request(app).get(`/api/orders/${id}`).set('Cookie', customer.cookie);
     expect(seen.body).toMatchObject({ status: 'DELIVERED', rider_name: rider.user.name });
-  });
-});
-
-describe('a store admin manages only their own store', () => {
-  let north: string; // admin of store 2
-  let orderId: string; // an order at store 1
-  const get = (path: string) => request(app).get(`/api/admin${path}`).set('Cookie', north);
-
-  beforeEach(async () => {
-    north = (await demo('admin', 2)).cookie;
-    orderId = await placeTestOrder(app, await registerAndGetCookie(app), [{ productId: 2, quantity: 1 }]);
-    await createMissingAccounts();
-  });
-
-  it("can't see or change another store's orders", async () => {
-    expect((await get('/orders')).body).toEqual([]);
-    expect((await get('/orders?storeId=1')).status).toBe(403);
-    expect((await get(`/orders/${orderId}`)).status).toBe(404);
-    for (const status of ['PACKED', 'CANCELLED']) {
-      expect((await request(app).patch(`/api/admin/orders/${orderId}/status`).set('Cookie', north).send({ status })).status).toBe(404);
-    }
-    const { rows } = await pool.query('SELECT status FROM orders WHERE id = $1', [orderId]);
-    expect(rows[0].status).toBe('PLACED');
-  });
-
-  it("can't touch another store's stock or slots, only their own", async () => {
-    expect((await get('/stores/1/inventory')).status).toBe(403);
-    expect((await get('/stores/2/inventory')).status).toBe(200);
-    const patch = await request(app).patch('/api/admin/stores/1/inventory/1').set('Cookie', north).send({ adjustStockBy: 5 });
-    expect(patch.status).toBe(403);
-    const slot = (store: number) => request(app).post(`/api/admin/stores/${store}/slots`).set('Cookie', north)
-      .send({ startsAt: new Date(Date.now() + 86_400_000), capacity: 5 });
-    expect((await slot(1)).status).toBe(403);
-    expect((await slot(2)).status).toBe(201);
-  });
-
-  it('sees only their store in stores, riders and reports', async () => {
-    expect((await get('/stores')).body.map((s: any) => s.name)).toEqual(['North']);
-    const riders = (await get('/riders')).body;
-    expect(riders).toHaveLength(PER_STORE.rider);
-    expect(new Set(riders.map((r: any) => r.store_name))).toEqual(new Set(['North']));
-    expect((await get('/reports/sales')).body).toEqual([]);
-    expect((await get('/reports/top-products?storeId=1')).status).toBe(403);
-    expect((await get('/reports/slots?storeId=1')).status).toBe(403);
-  });
-
-  it("can't manage another store's riders", async () => {
-    const { rows } = await pool.query(`SELECT id FROM users WHERE role = 'rider' AND store_id = 1 LIMIT 1`);
-    expect((await request(app).delete(`/api/admin/riders/${rows[0].id}`).set('Cookie', north)).status).toBe(404);
-    const add = await request(app).post('/api/admin/riders').set('Cookie', north).send({ email: 'asha@example.com', storeId: 1 });
-    expect(add.status).toBe(403);
-  });
-
-  it("can't open or close stores, or change photos shared by all stores", async () => {
-    const as = (r: request.Test) => r.set('Cookie', north);
-    expect((await as(request(app).post('/api/admin/stores')).send({ name: 'Mine', pincode: '160017' })).body.error).toBe('head_office_only');
-    expect((await as(request(app).patch('/api/admin/stores/2')).send({ isActive: false })).status).toBe(403);
-    expect((await as(request(app).delete('/api/admin/products/1/image'))).status).toBe(403);
-  });
-
-  it('head office (no store) still manages every store', async () => {
-    const boss = await registerAdmin(app);
-    const as = (path: string) => request(app).get(`/api/admin${path}`).set('Cookie', boss);
-    expect((await as('/orders')).body).toHaveLength(1);
-    expect((await as('/stores')).body).toHaveLength(2);
-    expect((await as('/riders')).body).toHaveLength(2 * PER_STORE.rider);
-    expect((await as('/stores/1/inventory')).status).toBe(200);
-    expect((await as('/reports/sales')).body).toHaveLength(1);
   });
 });

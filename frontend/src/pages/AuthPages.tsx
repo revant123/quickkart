@@ -39,8 +39,6 @@ export function LoginPage() {
         <h1>Log in</h1>
         <p className="muted">Log in to check out and see your orders.</p>
 
-        <DemoLogin returnTo={returnTo} />
-
         {login.isError && (
           <div className="notice error" role="alert">
             {errorMessage(login.error)}
@@ -82,6 +80,7 @@ export function LoginPage() {
             {login.isPending ? 'Logging in…' : 'Log in'}
           </button>
         </form>
+        <DemoLogin returnTo={returnTo} />
         <p className="muted small" style={{ marginTop: 16 }}>
           New to QuickKart?{' '}
           <Link to="/register" state={{ from: returnTo }}>

@@ -7,7 +7,7 @@ export type User = {
   email: string;
   name: string;
   role: Role;
-  store_id: string | null; // riders: their store; admins: the one store they manage (null = all)
+  store_id: string | null; // riders: the store they work for
   phone: string | null;
   email_verified: boolean;
   must_verify_email: boolean; // this server blocks checkout until the email is confirmed

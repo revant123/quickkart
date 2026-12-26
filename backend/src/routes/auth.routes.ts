@@ -14,7 +14,7 @@ export const authRoutes = Router();
 
 authRoutes.post('/register', validate({ body: RegisterBody }), authController.register);
 authRoutes.post('/login', validate({ body: LoginBody }), authController.login);
-// Demo mode (DEMO_LOGIN=true): one-tap login as a sample customer, store admin or rider
+// Demo mode (DEMO_LOGIN=true): one-tap login as a sample customer, admin or rider
 authRoutes.get('/demo', authController.demoInfo);
 authRoutes.post('/demo-login', validate({ body: DemoLoginBody }), authController.demoLogin);
 authRoutes.post('/logout', authenticate, authController.logout);

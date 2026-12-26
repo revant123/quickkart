@@ -59,8 +59,6 @@ export function errorMessage(err: unknown): string {
     slot_exists: 'This store already has a slot starting at that time.',
     slot_in_past: 'Pick a start time in the future.',
     demo_not_ready: 'The demo accounts are still being set up. Try again in a moment.',
-    other_store: 'You can only manage your own store.',
-    head_office_only: 'Only head office can change this.',
     forbidden: 'You need an admin account for this.',
     image_too_large: 'That photo is over 1 MB. Use a smaller one.',
     unsupported_image_type: 'Use a JPEG, PNG or WebP photo.',
