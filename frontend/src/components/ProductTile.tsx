@@ -2,6 +2,7 @@ import type { Product } from '../types/api';
 import { formatPaise, productNoun } from '../utils/format';
 import { useCart } from '../features/cart/CartContext';
 import { QtyStepper } from './QtyStepper';
+import { flyToCart } from '../utils/flyToCart';
 
 export function ProductTile({ product, storeId }: { product: Product; storeId: number }) {
   const { dispatch, quantityOf, cart } = useCart();
@@ -42,7 +43,13 @@ export function ProductTile({ product, storeId }: { product: Product; storeId: n
           {!product.in_stock ? (
             <span className="sold-out-label">Sold out</span>
           ) : qty === 0 ? (
-            <button className="add-btn" onClick={add} aria-label={`Add ${product.name} to cart`}>
+            <button
+              className="add-btn"
+              onClick={(e) => {
+                flyToCart(e.currentTarget);
+                add();
+              }}
+              aria-label={`Add ${product.name} to cart`}>
               Add
             </button>
           ) : (
