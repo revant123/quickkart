@@ -79,6 +79,8 @@ export function errorMessage(err: unknown): string {
     payment_gateway_unreachable: 'The payment service isn’t responding. Try again in a minute.',
     payment_gateway_error: 'The payment service refused the request. Try again in a minute.',
     already_taken: 'Another rider picked this order up first.',
+    trip_full: 'You already have 3 orders on your bike. Deliver one before taking another.',
+    not_on_the_way: 'This order isn’t on your way. Another rider can take it.',
     not_ready: 'This order isn’t packed yet.',
     not_out_for_delivery: 'This order isn’t out for delivery.',
     user_not_found: 'No account with that email. They need to register first.',
