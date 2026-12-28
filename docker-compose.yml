@@ -44,6 +44,8 @@ services:
       PORT: 4000
       COOKIE_SECURE: "false"           # "true" once served over HTTPS
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      # Print SQL queries to the log: all, slow or off
+      QUERY_LOG: ${QUERY_LOG:-off}
       # Per-IP and per-user request limits. Load tests turn this off (see scripts/load-test.sh)
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       # Caching is ON by default. Turn it off for a load-test comparison with:

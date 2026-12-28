@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import { pool } from './database/pool.js';
+import { trackRequest } from './database/queryLog.js';
 import { config } from './config/env.js';
 import { apiRoutes } from './routes/index.js';
 import { razorpayWebhookRoutes } from './routes/payment.routes.js';
@@ -32,6 +33,8 @@ export function buildApp(options: AppOptions = {}) {
   // Behind nginx (Docker) or Render's proxy: trust ONE proxy hop, so req.ip is
   // the real client address from X-Forwarded-For (needed for per-IP rate limits)
   app.set('trust proxy', config.TRUST_PROXY);
+
+  app.use(trackRequest); // first, so the query log can name the request behind any query
 
   // The payment webhook needs the RAW body to check its signature, so it's
   // registered before the JSON parser (which would consume and re-shape it).

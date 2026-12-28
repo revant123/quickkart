@@ -348,6 +348,9 @@ Schema changes are numbered files in `backend/database/migrations/`; the API app
 (or run `npm run migrate`).
 Wipe all data and reload the samples: `bash scripts/reset-data.sh`.
 
+To see the SQL behind each request, start the API with `QUERY_LOG=all` (or `slow`: 200 ms or more, plus failures).
+Values are never logged, only `$1`, `$2`. Then: `docker compose logs api | grep "\[query\]"`.
+
 ### On the internet (Render, free plan)
 
 `render.yaml` describes the whole deployment: one Docker web service (the API also serves

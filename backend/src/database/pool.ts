@@ -1,11 +1,13 @@
 import pg from 'pg';
 import { config } from '../config/env.js';
+import { logQueries } from './queryLog.js';
 
 // A pool keeps a few connections open and lends them to requests.
 // Opening a new PostgreSQL connection per request would be slow.
 // Size it so (number of API containers) x DB_POOL_MAX stays well under
 // PostgreSQL's max_connections (100 by default).
 export const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: config.DB_POOL_MAX });
+if (config.QUERY_LOG !== 'off') logQueries(pool, config.QUERY_LOG);
 
 /**
  * Runs `fn` inside ONE transaction on ONE borrowed connection.
