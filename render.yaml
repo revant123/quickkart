@@ -37,6 +37,8 @@ services:
         value: "true"              # first start loads the sample shop
       - key: DB_POOL_MAX
         value: "5"                 # small free database
+      - key: QUERY_LOG
+        value: "all"              # print each SQL query in the service's Logs (all, slow or off)
       # Instant login buttons (customer / admin / rider) and demo people for every store.
       # "false" hides the buttons and ends every open demo session.
       - key: DEMO_LOGIN
