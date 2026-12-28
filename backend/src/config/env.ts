@@ -11,6 +11,8 @@ const Env = z.object({
   REDIS_URL: z.string().optional().transform((v) => (v ? v : undefined)),
   CACHE_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(30),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  // Print SQL queries to the log: all, slow (200 ms or more, plus failures) or off
+  QUERY_LOG: z.enum(['all', 'slow', 'off']).default('off'),
   // Per-IP / per-user request limits (turned off automatically in tests)
   RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   // Apply pending database migrations when the server starts (safe with many instances)
