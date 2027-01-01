@@ -14,7 +14,11 @@ buy the same thing at once, and how to prevent it.
 ![The QuickKart shop](docs/images/shop.png)
 
 **Stack:** React + TypeScript (Vite, React Router, TanStack Query) · Node.js 24 + Express 5 ·
-PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
+PostgreSQL 18 · Redis · Server-Sent Events · Razorpay (test mode) · JWT · Docker Compose · nginx ·
+GitHub Actions · Render · Vitest · Supertest · k6
+
+**Three apps in one website:** the customer store, the admin dashboard and the rider app.
+**229 passing tests:** 218 API tests (including race conditions) and 11 website tests.
 
 ## What it does
 
@@ -33,7 +37,8 @@ PostgreSQL 18 · Redis · Docker Compose · nginx · Vitest · k6
 - **Notifications**: emails and SMS for every step (placed, on its way with the rider's name,
   delivered, cancelled, refunded), sent through a transactional outbox with retries.
 - **Riders**: a phone-friendly Deliveries page; riders pick up packed orders (one rider per
-  order, even if five tap at once), get directions, mark delivered and cash collected.
+  order, even if five tap at once), carry up to 3 orders on one trip when the extra stop adds at
+  most 5 minutes, get directions, mark delivered and cash collected.
 - **Live**: stock, "only 3 left" warnings, delivery-slot places and order status update on
   screen the moment they change, with no reload. If an item in your cart sells out, the
   cart tells you.
@@ -355,7 +360,8 @@ Values are never logged, only `$1`, `$2`. Then: `docker compose logs api | grep 
 
 `render.yaml` describes the whole deployment: one Docker web service (the API also serves
 the website), PostgreSQL and Redis. Render dashboard → **New → Blueprint** → this repo, then
-fill in the secrets it asks for. Migrations, sample data and delivery slots set themselves
+fill in the secrets it asks for. Render deletes a free database 30 days after it is created; point the
+service at a new one and it fills itself with sample data again (`SEED_ON_EMPTY`). Migrations, sample data and delivery slots set themselves
 up. Every push to `main` redeploys. Step by step: [docs/batch-c-tasks.md](docs/learning-log/batch-c-tasks.md);
 the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md).
 
@@ -363,7 +369,7 @@ the trade-offs: [ADR 0011](docs/adr/0011-deploying-as-one-container-on-render.md
 
 ```bash
 docker compose --profile test up -d db-test   # throwaway test database
-cd backend && npm test                            # 207 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
+cd backend && npm test                            # 218 API tests: checkout, cart, payments, riders, outbox, accounts, live, ...
 cd frontend && npm test                            # cart logic, server cart state, checkout rules
 ```
 Concurrency tests fire 10 simultaneous requests and check the database afterwards.
@@ -455,7 +461,7 @@ backend/                         Express 5 + TypeScript API (clean, layered arch
     migrations/                  the schema, as numbered SQL files
     seeds/                       50,000 realistic sample products
     queries/                     SQL scripts for practice and EXPLAIN
-  test/                          Vitest + Supertest (207 tests), including concurrency tests
+  test/                          Vitest + Supertest (218 tests), including concurrency tests
 frontend/                        React + TypeScript app
   src/
     pages/                       shop, checkout, orders, account, rider, admin dashboard
